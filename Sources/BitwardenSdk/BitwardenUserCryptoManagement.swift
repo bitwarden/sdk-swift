@@ -1928,6 +1928,8 @@ enum RotateUserKeysError: Swift.Error, Equatable, Hashable, Foundation.Localized
     
     case OldAttachments(message: String)
     
+    case UpgradeRequired(message: String)
+    
 
     
 
@@ -1981,6 +1983,10 @@ public struct FfiConverterTypeRotateUserKeysError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
+        case 7: return .UpgradeRequired(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
 
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2004,6 +2010,8 @@ public struct FfiConverterTypeRotateUserKeysError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(5))
         case .OldAttachments(_ /* message is ignored*/):
             writeInt(&buf, Int32(6))
+        case .UpgradeRequired(_ /* message is ignored*/):
+            writeInt(&buf, Int32(7))
 
         
         }
