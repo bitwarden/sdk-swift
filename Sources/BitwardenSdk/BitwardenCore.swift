@@ -7940,6 +7940,154 @@ public func FfiConverterTypeUserFingerprintError_lower(_ value: UserFingerprintE
 
 
 /**
+ * An invalid field in [`ClientSettings`] or the client certificate. Messages never contain URLs
+ * or credentials, so apps can log them.
+ */
+public 
+enum ValidateClientSettingsError: Swift.Error, Equatable, Hashable, Codable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * `identity_url` is not an `http` or `https` URL with a host.
+     */
+    case IdentityUrl(message: String)
+    
+    /**
+     * `api_url` is not an `http` or `https` URL with a host.
+     */
+    case ApiUrl(message: String)
+    
+    /**
+     * The proxy URL is invalid or uses a scheme other than `http` or `https`.
+     */
+    case ProxyUrl(message: String)
+    
+    /**
+     * `connect_ms` is 0.
+     */
+    case ConnectTimeout(message: String)
+    
+    /**
+     * `read_ms` is 0.
+     */
+    case ReadTimeout(message: String)
+    
+    /**
+     * `request_ms` is 0.
+     */
+    case RequestTimeout(message: String)
+    
+    /**
+     * The client certificate cannot complete a TLS handshake.
+     */
+    case ClientCertificate(message: String)
+    
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension ValidateClientSettingsError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeValidateClientSettingsError: FfiConverterRustBuffer {
+    typealias SwiftType = ValidateClientSettingsError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ValidateClientSettingsError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .IdentityUrl(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .ApiUrl(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .ProxyUrl(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .ConnectTimeout(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .ReadTimeout(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .RequestTimeout(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 7: return .ClientCertificate(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ValidateClientSettingsError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        case .IdentityUrl(_ /* message is ignored*/):
+            writeInt(&buf, Int32(1))
+        case .ApiUrl(_ /* message is ignored*/):
+            writeInt(&buf, Int32(2))
+        case .ProxyUrl(_ /* message is ignored*/):
+            writeInt(&buf, Int32(3))
+        case .ConnectTimeout(_ /* message is ignored*/):
+            writeInt(&buf, Int32(4))
+        case .ReadTimeout(_ /* message is ignored*/):
+            writeInt(&buf, Int32(5))
+        case .RequestTimeout(_ /* message is ignored*/):
+            writeInt(&buf, Int32(6))
+        case .ClientCertificate(_ /* message is ignored*/):
+            writeInt(&buf, Int32(7))
+
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValidateClientSettingsError_lift(_ buf: RustBuffer) throws -> ValidateClientSettingsError {
+    return try FfiConverterTypeValidateClientSettingsError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeValidateClientSettingsError_lower(_ value: ValidateClientSettingsError) -> RustBuffer {
+    return FfiConverterTypeValidateClientSettingsError.lower(value)
+}
+
+
+/**
  * Any keys / cryptographic protection "downstream" from the account symmetric key (user key).
  * Private keys are protected by the user key.
  */

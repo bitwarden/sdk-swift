@@ -556,9 +556,10 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
  * host application.
  *
  * Both methods are called synchronously on the caller's thread: `schemes` inside
- * [`ClientCertificate::new`], and `sign` during the TLS handshake, on the thread that awaits the
- * networked SDK call. Apps must not await networked SDK calls on the main thread, and
- * implementations must be thread-safe and must not block on user interaction.
+ * [`ClientCertificate::new`], and `sign` inside [`ClientCertificate::validate`] and during the TLS
+ * handshake, on the thread that awaits the networked SDK call. Apps must not await networked SDK
+ * calls on the main thread, and implementations must be thread-safe and must not block on user
+ * interaction.
  */
 public protocol ClientCertSigner: AnyObject, Sendable {
     
@@ -574,8 +575,8 @@ public protocol ClientCertSigner: AnyObject, Sendable {
     func sign(scheme: TlsSigScheme, message: Data) throws  -> Data
     
     /**
-     * Every scheme the key can sign with. The SDK calls this once, when the certificate is
-     * configured, and picks its preferred scheme among those the server accepts.
+     * Every scheme the key can sign with. The SDK calls this once, keeps those that fit the leaf's
+     * key, and picks its preferred one among those the server accepts.
      */
     func schemes()  -> [TlsSigScheme]
     
@@ -585,9 +586,10 @@ public protocol ClientCertSigner: AnyObject, Sendable {
  * host application.
  *
  * Both methods are called synchronously on the caller's thread: `schemes` inside
- * [`ClientCertificate::new`], and `sign` during the TLS handshake, on the thread that awaits the
- * networked SDK call. Apps must not await networked SDK calls on the main thread, and
- * implementations must be thread-safe and must not block on user interaction.
+ * [`ClientCertificate::new`], and `sign` inside [`ClientCertificate::validate`] and during the TLS
+ * handshake, on the thread that awaits the networked SDK call. Apps must not await networked SDK
+ * calls on the main thread, and implementations must be thread-safe and must not block on user
+ * interaction.
  */
 open class ClientCertSignerImpl: ClientCertSigner, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -663,8 +665,8 @@ open func sign(scheme: TlsSigScheme, message: Data)throws  -> Data  {
 }
     
     /**
-     * Every scheme the key can sign with. The SDK calls this once, when the certificate is
-     * configured, and picks its preferred scheme among those the server accepts.
+     * Every scheme the key can sign with. The SDK calls this once, keeps those that fit the leaf's
+     * key, and picks its preferred one among those the server accepts.
      */
 open func schemes() -> [TlsSigScheme]  {
     return try!  FfiConverterSequenceTypeTlsSigScheme.lift(try! rustCall() {
@@ -1499,7 +1501,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_sign() != 63670) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_schemes() != 29092) {
+    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_schemes() != 50853) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_api_base_checksum_constructor_clientcertificate_new() != 1998) {

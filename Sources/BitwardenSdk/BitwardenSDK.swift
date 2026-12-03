@@ -13830,6 +13830,8 @@ enum BitwardenError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
     )
     case ReinitUserCrypto(ReinitUserCryptoError
     )
+    case ValidateClientSettings(ValidateClientSettingsError
+    )
     case AuthValidate(AuthValidateError
     )
     case ApproveAuthRequest(ApproveAuthRequestError
@@ -13986,167 +13988,170 @@ public struct FfiConverterTypeBitwardenError: FfiConverterRustBuffer {
         case 6: return .ReinitUserCrypto(
             try FfiConverterTypeReinitUserCryptoError.read(from: &buf)
             )
-        case 7: return .AuthValidate(
+        case 7: return .ValidateClientSettings(
+            try FfiConverterTypeValidateClientSettingsError.read(from: &buf)
+            )
+        case 8: return .AuthValidate(
             try FfiConverterTypeAuthValidateError.read(from: &buf)
             )
-        case 8: return .ApproveAuthRequest(
+        case 9: return .ApproveAuthRequest(
             try FfiConverterTypeApproveAuthRequestError.read(from: &buf)
             )
-        case 9: return .TrustDevice(
+        case 10: return .TrustDevice(
             try FfiConverterTypeTrustDeviceError.read(from: &buf)
             )
-        case 10: return .Registration(
+        case 11: return .Registration(
             try FfiConverterTypeRegistrationError.read(from: &buf)
             )
-        case 11: return .PasswordPrelogin(
+        case 12: return .PasswordPrelogin(
             try FfiConverterTypePasswordPreloginError.read(from: &buf)
             )
-        case 12: return .PasswordLogin(
+        case 13: return .PasswordLogin(
             try FfiConverterTypePasswordLoginError.read(from: &buf)
             )
-        case 13: return .Fingerprint(
+        case 14: return .Fingerprint(
             try FfiConverterTypeFingerprintError.read(from: &buf)
             )
-        case 14: return .UserFingerprint(
+        case 15: return .UserFingerprint(
             try FfiConverterTypeUserFingerprintError.read(from: &buf)
             )
-        case 15: return .Crypto(
+        case 16: return .Crypto(
             try FfiConverterTypeCryptoError.read(from: &buf)
             )
-        case 16: return .StateRegistry(
+        case 17: return .StateRegistry(
             try FfiConverterTypeStateRegistryError.read(from: &buf)
             )
-        case 17: return .Username(
+        case 18: return .Username(
             try FfiConverterTypeUsernameError.read(from: &buf)
             )
-        case 18: return .Passphrase(
+        case 19: return .Passphrase(
             try FfiConverterTypePassphraseError.read(from: &buf)
             )
-        case 19: return .Password(
+        case 20: return .Password(
             try FfiConverterTypePasswordError.read(from: &buf)
             )
-        case 20: return .PasswordRules(
+        case 21: return .PasswordRules(
             try FfiConverterTypePasswordRulesError.read(from: &buf)
             )
-        case 21: return .Cipher(
+        case 22: return .Cipher(
             try FfiConverterTypeCipherError.read(from: &buf)
             )
-        case 22: return .Totp(
+        case 23: return .Totp(
             try FfiConverterTypeTotpError.read(from: &buf)
             )
-        case 23: return .Decrypt(
+        case 24: return .Decrypt(
             try FfiConverterTypeDecryptError.read(from: &buf)
             )
-        case 24: return .DecryptFile(
+        case 25: return .DecryptFile(
             try FfiConverterTypeDecryptFileError.read(from: &buf)
             )
-        case 25: return .Encrypt(
+        case 26: return .Encrypt(
             try FfiConverterTypeEncryptError.read(from: &buf)
             )
-        case 26: return .EncryptFile(
+        case 27: return .EncryptFile(
             try FfiConverterTypeEncryptFileError.read(from: &buf)
             )
-        case 27: return .CreateCipher(
+        case 28: return .CreateCipher(
             try FfiConverterTypeCreateCipherError.read(from: &buf)
             )
-        case 28: return .EditCipher(
+        case 29: return .EditCipher(
             try FfiConverterTypeEditCipherError.read(from: &buf)
             )
-        case 29: return .DeleteCipher(
+        case 30: return .DeleteCipher(
             try FfiConverterTypeDeleteCipherError.read(from: &buf)
             )
-        case 30: return .GetCipher(
+        case 31: return .GetCipher(
             try FfiConverterTypeGetCipherError.read(from: &buf)
             )
-        case 31: return .RestoreCipher(
+        case 32: return .RestoreCipher(
             try FfiConverterTypeRestoreCipherError.read(from: &buf)
             )
-        case 32: return .MoveCipher(
+        case 33: return .MoveCipher(
             try FfiConverterTypeMoveCipherError.read(from: &buf)
             )
-        case 33: return .BulkUpdateCollectionsCipher(
+        case 34: return .BulkUpdateCollectionsCipher(
             try FfiConverterTypeBulkUpdateCollectionsCipherError.read(from: &buf)
             )
-        case 34: return .CreateFolder(
+        case 35: return .CreateFolder(
             try FfiConverterTypeCreateFolderError.read(from: &buf)
             )
-        case 35: return .EditFolder(
+        case 36: return .EditFolder(
             try FfiConverterTypeEditFolderError.read(from: &buf)
             )
-        case 36: return .GetFolder(
+        case 37: return .GetFolder(
             try FfiConverterTypeGetFolderError.read(from: &buf)
             )
-        case 37: return .CreateAttachment(
+        case 38: return .CreateAttachment(
             try FfiConverterTypeCipherCreateAttachmentError.read(from: &buf)
             )
-        case 38: return .DeleteAttachment(
+        case 39: return .DeleteAttachment(
             try FfiConverterTypeCipherDeleteAttachmentError.read(from: &buf)
             )
-        case 39: return .RenewFileUploadUrl(
+        case 40: return .RenewFileUploadUrl(
             try FfiConverterTypeCipherRenewFileUploadUrlError.read(from: &buf)
             )
-        case 40: return .UpgradeAttachment(
+        case 41: return .UpgradeAttachment(
             try FfiConverterTypeCipherUpgradeAttachmentError.read(from: &buf)
             )
-        case 41: return .GetAttachmentDownloadUrl(
+        case 42: return .GetAttachmentDownloadUrl(
             try FfiConverterTypeCipherGetAttachmentDownloadUrlError.read(from: &buf)
             )
-        case 42: return .CollectionDecrypt(
+        case 43: return .CollectionDecrypt(
             try FfiConverterTypeCollectionDecryptError.read(from: &buf)
             )
-        case 43: return .CollectionEncrypt(
+        case 44: return .CollectionEncrypt(
             try FfiConverterTypeCollectionEncryptError.read(from: &buf)
             )
-        case 44: return .SendDecrypt(
+        case 45: return .SendDecrypt(
             try FfiConverterTypeSendDecryptError.read(from: &buf)
             )
-        case 45: return .SendDecryptFile(
+        case 46: return .SendDecryptFile(
             try FfiConverterTypeSendDecryptFileError.read(from: &buf)
             )
-        case 46: return .SendEncrypt(
+        case 47: return .SendEncrypt(
             try FfiConverterTypeSendEncryptError.read(from: &buf)
             )
-        case 47: return .SendEncryptFile(
+        case 48: return .SendEncryptFile(
             try FfiConverterTypeSendEncryptFileError.read(from: &buf)
             )
-        case 48: return .Export(
+        case 49: return .Export(
             try FfiConverterTypeExportError.read(from: &buf)
             )
-        case 49: return .Import(
+        case 50: return .Import(
             try FfiConverterTypeImportError.read(from: &buf)
             )
-        case 50: return .MakeCredential(
+        case 51: return .MakeCredential(
             try FfiConverterTypeMakeCredentialError.read(from: &buf)
             )
-        case 51: return .GetAssertion(
+        case 52: return .GetAssertion(
             try FfiConverterTypeGetAssertionError.read(from: &buf)
             )
-        case 52: return .SilentlyDiscoverCredentials(
+        case 53: return .SilentlyDiscoverCredentials(
             try FfiConverterTypeSilentlyDiscoverCredentialsError.read(from: &buf)
             )
-        case 53: return .CredentialsForAutofill(
+        case 54: return .CredentialsForAutofill(
             try FfiConverterTypeCredentialsForAutofillError.read(from: &buf)
             )
-        case 54: return .GetFido2AutofillCredentials(
+        case 55: return .GetFido2AutofillCredentials(
             try FfiConverterTypeGetFido2AutofillCredentialsError.read(from: &buf)
             )
-        case 55: return .Fido2Client(
+        case 56: return .Fido2Client(
             try FfiConverterTypeFido2ClientError.read(from: &buf)
             )
-        case 56: return .DeviceAuthKey(
+        case 57: return .DeviceAuthKey(
             try FfiConverterTypeDeviceAuthKeyError.read(from: &buf)
             )
-        case 57: return .SshGeneration(
+        case 58: return .SshGeneration(
             try FfiConverterTypeKeyGenerationError.read(from: &buf)
             )
-        case 58: return .SshImport(
+        case 59: return .SshImport(
             try FfiConverterTypeSshKeyImportError.read(from: &buf)
             )
-        case 59: return .AcquireCookie(
+        case 60: return .AcquireCookie(
             try FfiConverterTypeAcquireCookieError.read(from: &buf)
             )
-        case 60: return .Callback
-        case 61: return .Conversion(
+        case 61: return .Callback
+        case 62: return .Conversion(
             try FfiConverterString.read(from: &buf)
             )
 
@@ -14191,277 +14196,282 @@ public struct FfiConverterTypeBitwardenError: FfiConverterRustBuffer {
             FfiConverterTypeReinitUserCryptoError.write(v1, into: &buf)
             
         
-        case let .AuthValidate(v1):
+        case let .ValidateClientSettings(v1):
             writeInt(&buf, Int32(7))
+            FfiConverterTypeValidateClientSettingsError.write(v1, into: &buf)
+            
+        
+        case let .AuthValidate(v1):
+            writeInt(&buf, Int32(8))
             FfiConverterTypeAuthValidateError.write(v1, into: &buf)
             
         
         case let .ApproveAuthRequest(v1):
-            writeInt(&buf, Int32(8))
+            writeInt(&buf, Int32(9))
             FfiConverterTypeApproveAuthRequestError.write(v1, into: &buf)
             
         
         case let .TrustDevice(v1):
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(10))
             FfiConverterTypeTrustDeviceError.write(v1, into: &buf)
             
         
         case let .Registration(v1):
-            writeInt(&buf, Int32(10))
+            writeInt(&buf, Int32(11))
             FfiConverterTypeRegistrationError.write(v1, into: &buf)
             
         
         case let .PasswordPrelogin(v1):
-            writeInt(&buf, Int32(11))
+            writeInt(&buf, Int32(12))
             FfiConverterTypePasswordPreloginError.write(v1, into: &buf)
             
         
         case let .PasswordLogin(v1):
-            writeInt(&buf, Int32(12))
+            writeInt(&buf, Int32(13))
             FfiConverterTypePasswordLoginError.write(v1, into: &buf)
             
         
         case let .Fingerprint(v1):
-            writeInt(&buf, Int32(13))
+            writeInt(&buf, Int32(14))
             FfiConverterTypeFingerprintError.write(v1, into: &buf)
             
         
         case let .UserFingerprint(v1):
-            writeInt(&buf, Int32(14))
+            writeInt(&buf, Int32(15))
             FfiConverterTypeUserFingerprintError.write(v1, into: &buf)
             
         
         case let .Crypto(v1):
-            writeInt(&buf, Int32(15))
+            writeInt(&buf, Int32(16))
             FfiConverterTypeCryptoError.write(v1, into: &buf)
             
         
         case let .StateRegistry(v1):
-            writeInt(&buf, Int32(16))
+            writeInt(&buf, Int32(17))
             FfiConverterTypeStateRegistryError.write(v1, into: &buf)
             
         
         case let .Username(v1):
-            writeInt(&buf, Int32(17))
+            writeInt(&buf, Int32(18))
             FfiConverterTypeUsernameError.write(v1, into: &buf)
             
         
         case let .Passphrase(v1):
-            writeInt(&buf, Int32(18))
+            writeInt(&buf, Int32(19))
             FfiConverterTypePassphraseError.write(v1, into: &buf)
             
         
         case let .Password(v1):
-            writeInt(&buf, Int32(19))
+            writeInt(&buf, Int32(20))
             FfiConverterTypePasswordError.write(v1, into: &buf)
             
         
         case let .PasswordRules(v1):
-            writeInt(&buf, Int32(20))
+            writeInt(&buf, Int32(21))
             FfiConverterTypePasswordRulesError.write(v1, into: &buf)
             
         
         case let .Cipher(v1):
-            writeInt(&buf, Int32(21))
+            writeInt(&buf, Int32(22))
             FfiConverterTypeCipherError.write(v1, into: &buf)
             
         
         case let .Totp(v1):
-            writeInt(&buf, Int32(22))
+            writeInt(&buf, Int32(23))
             FfiConverterTypeTotpError.write(v1, into: &buf)
             
         
         case let .Decrypt(v1):
-            writeInt(&buf, Int32(23))
+            writeInt(&buf, Int32(24))
             FfiConverterTypeDecryptError.write(v1, into: &buf)
             
         
         case let .DecryptFile(v1):
-            writeInt(&buf, Int32(24))
+            writeInt(&buf, Int32(25))
             FfiConverterTypeDecryptFileError.write(v1, into: &buf)
             
         
         case let .Encrypt(v1):
-            writeInt(&buf, Int32(25))
+            writeInt(&buf, Int32(26))
             FfiConverterTypeEncryptError.write(v1, into: &buf)
             
         
         case let .EncryptFile(v1):
-            writeInt(&buf, Int32(26))
+            writeInt(&buf, Int32(27))
             FfiConverterTypeEncryptFileError.write(v1, into: &buf)
             
         
         case let .CreateCipher(v1):
-            writeInt(&buf, Int32(27))
+            writeInt(&buf, Int32(28))
             FfiConverterTypeCreateCipherError.write(v1, into: &buf)
             
         
         case let .EditCipher(v1):
-            writeInt(&buf, Int32(28))
+            writeInt(&buf, Int32(29))
             FfiConverterTypeEditCipherError.write(v1, into: &buf)
             
         
         case let .DeleteCipher(v1):
-            writeInt(&buf, Int32(29))
+            writeInt(&buf, Int32(30))
             FfiConverterTypeDeleteCipherError.write(v1, into: &buf)
             
         
         case let .GetCipher(v1):
-            writeInt(&buf, Int32(30))
+            writeInt(&buf, Int32(31))
             FfiConverterTypeGetCipherError.write(v1, into: &buf)
             
         
         case let .RestoreCipher(v1):
-            writeInt(&buf, Int32(31))
+            writeInt(&buf, Int32(32))
             FfiConverterTypeRestoreCipherError.write(v1, into: &buf)
             
         
         case let .MoveCipher(v1):
-            writeInt(&buf, Int32(32))
+            writeInt(&buf, Int32(33))
             FfiConverterTypeMoveCipherError.write(v1, into: &buf)
             
         
         case let .BulkUpdateCollectionsCipher(v1):
-            writeInt(&buf, Int32(33))
+            writeInt(&buf, Int32(34))
             FfiConverterTypeBulkUpdateCollectionsCipherError.write(v1, into: &buf)
             
         
         case let .CreateFolder(v1):
-            writeInt(&buf, Int32(34))
+            writeInt(&buf, Int32(35))
             FfiConverterTypeCreateFolderError.write(v1, into: &buf)
             
         
         case let .EditFolder(v1):
-            writeInt(&buf, Int32(35))
+            writeInt(&buf, Int32(36))
             FfiConverterTypeEditFolderError.write(v1, into: &buf)
             
         
         case let .GetFolder(v1):
-            writeInt(&buf, Int32(36))
+            writeInt(&buf, Int32(37))
             FfiConverterTypeGetFolderError.write(v1, into: &buf)
             
         
         case let .CreateAttachment(v1):
-            writeInt(&buf, Int32(37))
+            writeInt(&buf, Int32(38))
             FfiConverterTypeCipherCreateAttachmentError.write(v1, into: &buf)
             
         
         case let .DeleteAttachment(v1):
-            writeInt(&buf, Int32(38))
+            writeInt(&buf, Int32(39))
             FfiConverterTypeCipherDeleteAttachmentError.write(v1, into: &buf)
             
         
         case let .RenewFileUploadUrl(v1):
-            writeInt(&buf, Int32(39))
+            writeInt(&buf, Int32(40))
             FfiConverterTypeCipherRenewFileUploadUrlError.write(v1, into: &buf)
             
         
         case let .UpgradeAttachment(v1):
-            writeInt(&buf, Int32(40))
+            writeInt(&buf, Int32(41))
             FfiConverterTypeCipherUpgradeAttachmentError.write(v1, into: &buf)
             
         
         case let .GetAttachmentDownloadUrl(v1):
-            writeInt(&buf, Int32(41))
+            writeInt(&buf, Int32(42))
             FfiConverterTypeCipherGetAttachmentDownloadUrlError.write(v1, into: &buf)
             
         
         case let .CollectionDecrypt(v1):
-            writeInt(&buf, Int32(42))
+            writeInt(&buf, Int32(43))
             FfiConverterTypeCollectionDecryptError.write(v1, into: &buf)
             
         
         case let .CollectionEncrypt(v1):
-            writeInt(&buf, Int32(43))
+            writeInt(&buf, Int32(44))
             FfiConverterTypeCollectionEncryptError.write(v1, into: &buf)
             
         
         case let .SendDecrypt(v1):
-            writeInt(&buf, Int32(44))
+            writeInt(&buf, Int32(45))
             FfiConverterTypeSendDecryptError.write(v1, into: &buf)
             
         
         case let .SendDecryptFile(v1):
-            writeInt(&buf, Int32(45))
+            writeInt(&buf, Int32(46))
             FfiConverterTypeSendDecryptFileError.write(v1, into: &buf)
             
         
         case let .SendEncrypt(v1):
-            writeInt(&buf, Int32(46))
+            writeInt(&buf, Int32(47))
             FfiConverterTypeSendEncryptError.write(v1, into: &buf)
             
         
         case let .SendEncryptFile(v1):
-            writeInt(&buf, Int32(47))
+            writeInt(&buf, Int32(48))
             FfiConverterTypeSendEncryptFileError.write(v1, into: &buf)
             
         
         case let .Export(v1):
-            writeInt(&buf, Int32(48))
+            writeInt(&buf, Int32(49))
             FfiConverterTypeExportError.write(v1, into: &buf)
             
         
         case let .Import(v1):
-            writeInt(&buf, Int32(49))
+            writeInt(&buf, Int32(50))
             FfiConverterTypeImportError.write(v1, into: &buf)
             
         
         case let .MakeCredential(v1):
-            writeInt(&buf, Int32(50))
+            writeInt(&buf, Int32(51))
             FfiConverterTypeMakeCredentialError.write(v1, into: &buf)
             
         
         case let .GetAssertion(v1):
-            writeInt(&buf, Int32(51))
+            writeInt(&buf, Int32(52))
             FfiConverterTypeGetAssertionError.write(v1, into: &buf)
             
         
         case let .SilentlyDiscoverCredentials(v1):
-            writeInt(&buf, Int32(52))
+            writeInt(&buf, Int32(53))
             FfiConverterTypeSilentlyDiscoverCredentialsError.write(v1, into: &buf)
             
         
         case let .CredentialsForAutofill(v1):
-            writeInt(&buf, Int32(53))
+            writeInt(&buf, Int32(54))
             FfiConverterTypeCredentialsForAutofillError.write(v1, into: &buf)
             
         
         case let .GetFido2AutofillCredentials(v1):
-            writeInt(&buf, Int32(54))
+            writeInt(&buf, Int32(55))
             FfiConverterTypeGetFido2AutofillCredentialsError.write(v1, into: &buf)
             
         
         case let .Fido2Client(v1):
-            writeInt(&buf, Int32(55))
+            writeInt(&buf, Int32(56))
             FfiConverterTypeFido2ClientError.write(v1, into: &buf)
             
         
         case let .DeviceAuthKey(v1):
-            writeInt(&buf, Int32(56))
+            writeInt(&buf, Int32(57))
             FfiConverterTypeDeviceAuthKeyError.write(v1, into: &buf)
             
         
         case let .SshGeneration(v1):
-            writeInt(&buf, Int32(57))
+            writeInt(&buf, Int32(58))
             FfiConverterTypeKeyGenerationError.write(v1, into: &buf)
             
         
         case let .SshImport(v1):
-            writeInt(&buf, Int32(58))
+            writeInt(&buf, Int32(59))
             FfiConverterTypeSshKeyImportError.write(v1, into: &buf)
             
         
         case let .AcquireCookie(v1):
-            writeInt(&buf, Int32(59))
+            writeInt(&buf, Int32(60))
             FfiConverterTypeAcquireCookieError.write(v1, into: &buf)
             
         
         case .Callback:
-            writeInt(&buf, Int32(60))
+            writeInt(&buf, Int32(61))
         
         
         case let .Conversion(v1):
-            writeInt(&buf, Int32(61))
+            writeInt(&buf, Int32(62))
             FfiConverterString.write(v1, into: &buf)
             
         }
@@ -16860,6 +16870,18 @@ public func initLogger(callback: LogCallback?, level: LogLevel?, platformLogger:
     )
 }
 }
+/**
+ * Checks settings a user entered before the app stores them, since the [`Client`] constructor
+ * never fails and only logs invalid settings.
+ */
+public func validateClientSettings(settings: ClientSettings, clientCertificate: ClientCertificate? = nil)throws   {try rustCallWithError(FfiConverterTypeBitwardenError_lift) {
+        uniffiCallStatus in
+    uniffi_bitwarden_uniffi_fn_func_validate_client_settings(
+        FfiConverterTypeClientSettings_lower(settings),
+        FfiConverterOptionTypeClientCertificate.lower(clientCertificate),uniffiCallStatus
+    )
+}
+}
 
 private enum InitializationResult {
     case ok
@@ -16877,6 +16899,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_func_init_logger() != 23594) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bitwarden_uniffi_checksum_func_validate_client_settings() != 58678) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_client_auth() != 59537) {
