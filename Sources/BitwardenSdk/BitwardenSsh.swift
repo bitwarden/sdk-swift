@@ -518,6 +518,16 @@ public enum KeyAlgorithm: Equatable, Hashable {
     case ecdsaP256
     case ecdsaP384
     case ecdsaP521
+    /**
+     * `ssh-mldsa44-ed25519`, the ML-DSA-44 + Ed25519 composite of
+     * [draft-ietf-sshm-composite-sigs](https://www.ietf.org/archive/id/draft-ietf-sshm-composite-sigs-01.html).
+     */
+    case mlDsa44Ed25519
+    /**
+     * `ssh-mldsa87-p384`, the ML-DSA-87 + ECDSA P-384 composite of
+     * [draft-ietf-sshm-composite-sigs](https://www.ietf.org/archive/id/draft-ietf-sshm-composite-sigs-01.html).
+     */
+    case mlDsa87P384
 
 
 
@@ -551,6 +561,10 @@ public struct FfiConverterTypeKeyAlgorithm: FfiConverterRustBuffer {
         
         case 6: return .ecdsaP521
         
+        case 7: return .mlDsa44Ed25519
+        
+        case 8: return .mlDsa87P384
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -581,6 +595,14 @@ public struct FfiConverterTypeKeyAlgorithm: FfiConverterRustBuffer {
         
         case .ecdsaP521:
             writeInt(&buf, Int32(6))
+        
+        
+        case .mlDsa44Ed25519:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .mlDsa87P384:
+            writeInt(&buf, Int32(8))
         
         }
     }
