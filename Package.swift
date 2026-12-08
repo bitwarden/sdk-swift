@@ -31,7 +31,7 @@ let package = Package(
             dependencies: ["BitwardenSdk"]),
         .binaryTarget(
   name: "BitwardenFFI",
-  url: "https://github.com/bitwarden/sdk-swift/releases/download/v4.0.0-10152-847659d/BitwardenFFI-4.0.0-847659d.xcframework.zip",
-  checksum: "fb9f57a37e9c915ac255fee17000334a190a593c0b1f1032d65fc5024e6c09d0")
+  url: "https://github.com/bitwarden/sdk-swift/releases/download/v4.0.0-10156-21f5132/BitwardenFFI-4.0.0-21f5132.xcframework.zip",
+  checksum: "121a1aad97dc6e677965bac373fa5ab31c4bf875003da84f032566e4a20154c7")
     ]
 )
