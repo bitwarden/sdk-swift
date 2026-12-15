@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -637,7 +659,7 @@ public func FfiConverterTypePassphraseGeneratorRequest_lift(_ buf: RustBuffer) t
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePassphraseGeneratorRequest_lower(_ value: PassphraseGeneratorRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypePassphraseGeneratorRequest_lower(_ value: PassphraseGeneratorRequest) -> RustBuffer {
     return FfiConverterTypePassphraseGeneratorRequest.lower(value)
 }
 
@@ -856,7 +878,7 @@ public func FfiConverterTypePasswordGeneratorRequest_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordGeneratorRequest_lower(_ value: PasswordGeneratorRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordGeneratorRequest_lower(_ value: PasswordGeneratorRequest) -> RustBuffer {
     return FfiConverterTypePasswordGeneratorRequest.lower(value)
 }
 
@@ -930,7 +952,7 @@ public func FfiConverterTypeAppendType_lift(_ buf: RustBuffer) throws -> AppendT
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAppendType_lower(_ value: AppendType) -> RustBuffer {
+@Sendable public func FfiConverterTypeAppendType_lower(_ value: AppendType) -> RustBuffer {
     return FfiConverterTypeAppendType.lower(value)
 }
 
@@ -1054,7 +1076,7 @@ public func FfiConverterTypeForwarderServiceType_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeForwarderServiceType_lower(_ value: ForwarderServiceType) -> RustBuffer {
+@Sendable public func FfiConverterTypeForwarderServiceType_lower(_ value: ForwarderServiceType) -> RustBuffer {
     return FfiConverterTypeForwarderServiceType.lower(value)
 }
 
@@ -1132,7 +1154,7 @@ public func FfiConverterTypePassphraseError_lift(_ buf: RustBuffer) throws -> Pa
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePassphraseError_lower(_ value: PassphraseError) -> RustBuffer {
+@Sendable public func FfiConverterTypePassphraseError_lower(_ value: PassphraseError) -> RustBuffer {
     return FfiConverterTypePassphraseError.lower(value)
 }
 
@@ -1215,7 +1237,7 @@ public func FfiConverterTypePasswordError_lift(_ buf: RustBuffer) throws -> Pass
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordError_lower(_ value: PasswordError) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordError_lower(_ value: PasswordError) -> RustBuffer {
     return FfiConverterTypePasswordError.lower(value)
 }
 
@@ -1309,7 +1331,7 @@ public func FfiConverterTypePasswordRulesError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordRulesError_lower(_ value: PasswordRulesError) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordRulesError_lower(_ value: PasswordRulesError) -> RustBuffer {
     return FfiConverterTypePasswordRulesError.lower(value)
 }
 
@@ -1408,7 +1430,7 @@ public func FfiConverterTypeUsernameError_lift(_ buf: RustBuffer) throws -> User
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUsernameError_lower(_ value: UsernameError) -> RustBuffer {
+@Sendable public func FfiConverterTypeUsernameError_lower(_ value: UsernameError) -> RustBuffer {
     return FfiConverterTypeUsernameError.lower(value)
 }
 
@@ -1537,7 +1559,7 @@ public func FfiConverterTypeUsernameGeneratorRequest_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUsernameGeneratorRequest_lower(_ value: UsernameGeneratorRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeUsernameGeneratorRequest_lower(_ value: UsernameGeneratorRequest) -> RustBuffer {
     return FfiConverterTypeUsernameGeneratorRequest.lower(value)
 }
 
@@ -1599,7 +1621,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_generators_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

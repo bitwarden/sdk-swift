@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -936,7 +958,7 @@ public func FfiConverterTypeAttachmentsClient_lift(_ handle: UInt64) throws -> A
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAttachmentsClient_lower(_ value: AttachmentsClient) -> UInt64 {
+@Sendable public func FfiConverterTypeAttachmentsClient_lower(_ value: AttachmentsClient) -> UInt64 {
     return FfiConverterTypeAttachmentsClient.lower(value)
 }
 
@@ -1389,7 +1411,7 @@ public func FfiConverterTypeAuthClient_lift(_ handle: UInt64) throws -> AuthClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthClient_lower(_ value: AuthClient) -> UInt64 {
+@Sendable public func FfiConverterTypeAuthClient_lower(_ value: AuthClient) -> UInt64 {
     return FfiConverterTypeAuthClient.lower(value)
 }
 
@@ -1633,7 +1655,9 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Cipher? = {
                 () async throws -> Cipher? in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1643,7 +1667,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Cipher?) in
+            let uniffiHandleSuccess: @Sendable (Cipher?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -1652,7 +1676,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -1675,7 +1699,8 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [Cipher] = {
                 () async throws -> [Cipher] in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1684,7 +1709,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [Cipher]) in
+            let uniffiHandleSuccess: @Sendable ([Cipher]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -1693,7 +1718,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -1718,7 +1743,10 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1729,7 +1757,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1737,7 +1765,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1760,7 +1788,9 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1770,7 +1800,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1778,7 +1808,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1801,7 +1831,9 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1811,7 +1843,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1819,7 +1851,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1842,7 +1874,9 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1852,7 +1886,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1860,7 +1894,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1882,7 +1916,8 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1891,7 +1926,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1899,7 +1934,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -1922,7 +1957,9 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeCipherRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1932,7 +1969,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -1941,7 +1978,7 @@ fileprivate struct UniffiCallbackInterfaceCipherRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -2028,7 +2065,7 @@ public func FfiConverterTypeCipherRepository_lift(_ handle: UInt64) throws -> Ci
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCipherRepository_lower(_ value: CipherRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeCipherRepository_lower(_ value: CipherRepository) -> UInt64 {
     return FfiConverterTypeCipherRepository.lower(value)
 }
 
@@ -2767,7 +2804,7 @@ public func FfiConverterTypeCiphersClient_lift(_ handle: UInt64) throws -> Ciphe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCiphersClient_lower(_ value: CiphersClient) -> UInt64 {
+@Sendable public func FfiConverterTypeCiphersClient_lower(_ value: CiphersClient) -> UInt64 {
     return FfiConverterTypeCiphersClient.lower(value)
 }
 
@@ -3248,7 +3285,7 @@ public func FfiConverterTypeClient_lift(_ handle: UInt64) throws -> Client {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClient_lower(_ value: Client) -> UInt64 {
+@Sendable public func FfiConverterTypeClient_lower(_ value: Client) -> UInt64 {
     return FfiConverterTypeClient.lower(value)
 }
 
@@ -3436,7 +3473,7 @@ public func FfiConverterTypeClientDeviceAuthKeyAuthenticator_lift(_ handle: UInt
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientDeviceAuthKeyAuthenticator_lower(_ value: ClientDeviceAuthKeyAuthenticator) -> UInt64 {
+@Sendable public func FfiConverterTypeClientDeviceAuthKeyAuthenticator_lower(_ value: ClientDeviceAuthKeyAuthenticator) -> UInt64 {
     return FfiConverterTypeClientDeviceAuthKeyAuthenticator.lower(value)
 }
 
@@ -3592,7 +3629,7 @@ public func FfiConverterTypeClientFido2_lift(_ handle: UInt64) throws -> ClientF
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientFido2_lower(_ value: ClientFido2) -> UInt64 {
+@Sendable public func FfiConverterTypeClientFido2_lower(_ value: ClientFido2) -> UInt64 {
     return FfiConverterTypeClientFido2.lower(value)
 }
 
@@ -3770,7 +3807,7 @@ public func FfiConverterTypeClientFido2Authenticator_lift(_ handle: UInt64) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientFido2Authenticator_lower(_ value: ClientFido2Authenticator) -> UInt64 {
+@Sendable public func FfiConverterTypeClientFido2Authenticator_lower(_ value: ClientFido2Authenticator) -> UInt64 {
     return FfiConverterTypeClientFido2Authenticator.lower(value)
 }
 
@@ -3912,7 +3949,7 @@ public func FfiConverterTypeClientFido2Client_lift(_ handle: UInt64) throws -> C
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientFido2Client_lower(_ value: ClientFido2Client) -> UInt64 {
+@Sendable public func FfiConverterTypeClientFido2Client_lower(_ value: ClientFido2Client) -> UInt64 {
     return FfiConverterTypeClientFido2Client.lower(value)
 }
 
@@ -4062,7 +4099,7 @@ public func FfiConverterTypeCollectionViewNodeItem_lift(_ handle: UInt64) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCollectionViewNodeItem_lower(_ value: CollectionViewNodeItem) -> UInt64 {
+@Sendable public func FfiConverterTypeCollectionViewNodeItem_lower(_ value: CollectionViewNodeItem) -> UInt64 {
     return FfiConverterTypeCollectionViewNodeItem.lower(value)
 }
 
@@ -4202,7 +4239,7 @@ public func FfiConverterTypeCollectionViewTree_lift(_ handle: UInt64) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCollectionViewTree_lower(_ value: CollectionViewTree) -> UInt64 {
+@Sendable public func FfiConverterTypeCollectionViewTree_lower(_ value: CollectionViewTree) -> UInt64 {
     return FfiConverterTypeCollectionViewTree.lower(value)
 }
 
@@ -4422,7 +4459,7 @@ public func FfiConverterTypeCollectionsClient_lift(_ handle: UInt64) throws -> C
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCollectionsClient_lower(_ value: CollectionsClient) -> UInt64 {
+@Sendable public func FfiConverterTypeCollectionsClient_lower(_ value: CollectionsClient) -> UInt64 {
     return FfiConverterTypeCollectionsClient.lower(value)
 }
 
@@ -4886,7 +4923,7 @@ public func FfiConverterTypeCryptoClient_lift(_ handle: UInt64) throws -> Crypto
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCryptoClient_lower(_ value: CryptoClient) -> UInt64 {
+@Sendable public func FfiConverterTypeCryptoClient_lower(_ value: CryptoClient) -> UInt64 {
     return FfiConverterTypeCryptoClient.lower(value)
 }
 
@@ -5076,7 +5113,9 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let record = record
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeDeviceAuthKeyStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5086,7 +5125,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5094,7 +5133,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5117,7 +5156,9 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let metadata = metadata
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeDeviceAuthKeyStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5127,7 +5168,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5135,7 +5176,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5157,7 +5198,8 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> DeviceAuthKeyMetadata? = {
                 () async throws -> DeviceAuthKeyMetadata? in
                 guard let uniffiObj = try? FfiConverterTypeDeviceAuthKeyStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5166,7 +5208,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: DeviceAuthKeyMetadata?) in
+            let uniffiHandleSuccess: @Sendable (DeviceAuthKeyMetadata?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5175,7 +5217,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5198,7 +5240,8 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> DeviceAuthKeyRecord? = {
                 () async throws -> DeviceAuthKeyRecord? in
                 guard let uniffiObj = try? FfiConverterTypeDeviceAuthKeyStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5207,7 +5250,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: DeviceAuthKeyRecord?) in
+            let uniffiHandleSuccess: @Sendable (DeviceAuthKeyRecord?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5216,7 +5259,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5239,7 +5282,8 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeDeviceAuthKeyStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5248,7 +5292,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5256,7 +5300,7 @@ fileprivate struct UniffiCallbackInterfaceDeviceAuthKeyStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5342,7 +5386,7 @@ public func FfiConverterTypeDeviceAuthKeyStore_lift(_ handle: UInt64) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyStore_lower(_ value: DeviceAuthKeyStore) -> UInt64 {
+@Sendable public func FfiConverterTypeDeviceAuthKeyStore_lower(_ value: DeviceAuthKeyStore) -> UInt64 {
     return FfiConverterTypeDeviceAuthKeyStore.lower(value)
 }
 
@@ -5549,7 +5593,7 @@ public func FfiConverterTypeExporterClient_lift(_ handle: UInt64) throws -> Expo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExporterClient_lower(_ value: ExporterClient) -> UInt64 {
+@Sendable public func FfiConverterTypeExporterClient_lower(_ value: ExporterClient) -> UInt64 {
     return FfiConverterTypeExporterClient.lower(value)
 }
 
@@ -5705,7 +5749,11 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let ids = ids
+            nonisolated(unsafe) let ripId = ripId
+            nonisolated(unsafe) let userHandle = userHandle
+
+            let makeCall: @Sendable () async throws -> [CipherView] = {
                 () async throws -> [CipherView] in
                 guard let uniffiObj = try? FfiConverterTypeFido2CredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5717,7 +5765,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [CipherView]) in
+            let uniffiHandleSuccess: @Sendable ([CipherView]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5726,7 +5774,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5749,7 +5797,8 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [CipherListView] = {
                 () async throws -> [CipherListView] in
                 guard let uniffiObj = try? FfiConverterTypeFido2CredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5758,7 +5807,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [CipherListView]) in
+            let uniffiHandleSuccess: @Sendable ([CipherListView]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5767,7 +5816,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -5791,7 +5840,9 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let cred = cred
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFido2CredentialStore.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -5801,7 +5852,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5809,7 +5860,7 @@ fileprivate struct UniffiCallbackInterfaceFido2CredentialStore {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -5895,7 +5946,7 @@ public func FfiConverterTypeFido2CredentialStore_lift(_ handle: UInt64) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFido2CredentialStore_lower(_ value: Fido2CredentialStore) -> UInt64 {
+@Sendable public func FfiConverterTypeFido2CredentialStore_lower(_ value: Fido2CredentialStore) -> UInt64 {
     return FfiConverterTypeFido2CredentialStore.lower(value)
 }
 
@@ -6061,7 +6112,10 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let options = options
+            nonisolated(unsafe) let hint = hint
+
+            let makeCall: @Sendable () async throws -> CheckUserResult = {
                 () async throws -> CheckUserResult in
                 guard let uniffiObj = try? FfiConverterTypeFido2UserInterface.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6072,7 +6126,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: CheckUserResult) in
+            let uniffiHandleSuccess: @Sendable (CheckUserResult) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6081,7 +6135,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6105,7 +6159,9 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let availableCredentials = availableCredentials
+
+            let makeCall: @Sendable () async throws -> CipherViewWrapper = {
                 () async throws -> CipherViewWrapper in
                 guard let uniffiObj = try? FfiConverterTypeFido2UserInterface.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6115,7 +6171,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: CipherViewWrapper) in
+            let uniffiHandleSuccess: @Sendable (CipherViewWrapper) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6124,7 +6180,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6149,7 +6205,10 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let options = options
+            nonisolated(unsafe) let newCredential = newCredential
+
+            let makeCall: @Sendable () async throws -> CheckUserAndPickCredentialForCreationResult = {
                 () async throws -> CheckUserAndPickCredentialForCreationResult in
                 guard let uniffiObj = try? FfiConverterTypeFido2UserInterface.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6160,7 +6219,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: CheckUserAndPickCredentialForCreationResult) in
+            let uniffiHandleSuccess: @Sendable (CheckUserAndPickCredentialForCreationResult) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6169,7 +6228,7 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6191,7 +6250,8 @@ fileprivate struct UniffiCallbackInterfaceFido2UserInterface {
             uniffiOutReturn: UnsafeMutablePointer<Int8>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () throws -> Bool = {
                 () throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeFido2UserInterface.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6278,7 +6338,7 @@ public func FfiConverterTypeFido2UserInterface_lift(_ handle: UInt64) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFido2UserInterface_lower(_ value: Fido2UserInterface) -> UInt64 {
+@Sendable public func FfiConverterTypeFido2UserInterface_lower(_ value: Fido2UserInterface) -> UInt64 {
     return FfiConverterTypeFido2UserInterface.lower(value)
 }
 
@@ -6522,7 +6582,9 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Folder? = {
                 () async throws -> Folder? in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6532,7 +6594,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Folder?) in
+            let uniffiHandleSuccess: @Sendable (Folder?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6541,7 +6603,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6564,7 +6626,8 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [Folder] = {
                 () async throws -> [Folder] in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6573,7 +6636,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [Folder]) in
+            let uniffiHandleSuccess: @Sendable ([Folder]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6582,7 +6645,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -6607,7 +6670,10 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6618,7 +6684,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6626,7 +6692,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6649,7 +6715,9 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6659,7 +6727,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6667,7 +6735,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6690,7 +6758,9 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6700,7 +6770,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6708,7 +6778,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6731,7 +6801,9 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6741,7 +6813,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6749,7 +6821,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6771,7 +6843,8 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6780,7 +6853,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6788,7 +6861,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -6811,7 +6884,9 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeFolderRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -6821,7 +6896,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -6830,7 +6905,7 @@ fileprivate struct UniffiCallbackInterfaceFolderRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -6917,7 +6992,7 @@ public func FfiConverterTypeFolderRepository_lift(_ handle: UInt64) throws -> Fo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFolderRepository_lower(_ value: FolderRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeFolderRepository_lower(_ value: FolderRepository) -> UInt64 {
     return FfiConverterTypeFolderRepository.lower(value)
 }
 
@@ -7173,7 +7248,7 @@ public func FfiConverterTypeFoldersClient_lift(_ handle: UInt64) throws -> Folde
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFoldersClient_lower(_ value: FoldersClient) -> UInt64 {
+@Sendable public func FfiConverterTypeFoldersClient_lower(_ value: FoldersClient) -> UInt64 {
     return FfiConverterTypeFoldersClient.lower(value)
 }
 
@@ -7357,7 +7432,7 @@ public func FfiConverterTypeGeneratorClients_lift(_ handle: UInt64) throws -> Ge
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGeneratorClients_lower(_ value: GeneratorClients) -> UInt64 {
+@Sendable public func FfiConverterTypeGeneratorClients_lower(_ value: GeneratorClients) -> UInt64 {
     return FfiConverterTypeGeneratorClients.lower(value)
 }
 
@@ -7519,7 +7594,7 @@ public func FfiConverterTypeImporterClient_lift(_ handle: UInt64) throws -> Impo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImporterClient_lower(_ value: ImporterClient) -> UInt64 {
+@Sendable public func FfiConverterTypeImporterClient_lower(_ value: ImporterClient) -> UInt64 {
     return FfiConverterTypeImporterClient.lower(value)
 }
 
@@ -7763,7 +7838,9 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> LocalUserDataKeyState? = {
                 () async throws -> LocalUserDataKeyState? in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7773,7 +7850,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: LocalUserDataKeyState?) in
+            let uniffiHandleSuccess: @Sendable (LocalUserDataKeyState?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -7782,7 +7859,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -7805,7 +7882,8 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [LocalUserDataKeyState] = {
                 () async throws -> [LocalUserDataKeyState] in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7814,7 +7892,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [LocalUserDataKeyState]) in
+            let uniffiHandleSuccess: @Sendable ([LocalUserDataKeyState]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -7823,7 +7901,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -7848,7 +7926,10 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7859,7 +7940,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7867,7 +7948,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7890,7 +7971,9 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7900,7 +7983,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7908,7 +7991,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7931,7 +8014,9 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7941,7 +8026,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7949,7 +8034,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7972,7 +8057,9 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7982,7 +8069,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -7990,7 +8077,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -8012,7 +8099,8 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -8021,7 +8109,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -8029,7 +8117,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -8052,7 +8140,9 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeLocalUserDataKeyStateRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -8062,7 +8152,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -8071,7 +8161,7 @@ fileprivate struct UniffiCallbackInterfaceLocalUserDataKeyStateRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -8158,7 +8248,7 @@ public func FfiConverterTypeLocalUserDataKeyStateRepository_lift(_ handle: UInt6
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLocalUserDataKeyStateRepository_lower(_ value: LocalUserDataKeyStateRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeLocalUserDataKeyStateRepository_lower(_ value: LocalUserDataKeyStateRepository) -> UInt64 {
     return FfiConverterTypeLocalUserDataKeyStateRepository.lower(value)
 }
 
@@ -8304,7 +8394,11 @@ fileprivate struct UniffiCallbackInterfaceLogCallback {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let level = level
+            nonisolated(unsafe) let target = target
+            nonisolated(unsafe) let message = message
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeLogCallback.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -8395,7 +8489,7 @@ public func FfiConverterTypeLogCallback_lift(_ handle: UInt64) throws -> LogCall
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLogCallback_lower(_ value: LogCallback) -> UInt64 {
+@Sendable public func FfiConverterTypeLogCallback_lower(_ value: LogCallback) -> UInt64 {
     return FfiConverterTypeLogCallback.lower(value)
 }
 
@@ -8565,7 +8659,7 @@ public func FfiConverterTypeLoginClient_lift(_ handle: UInt64) throws -> LoginCl
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLoginClient_lower(_ value: LoginClient) -> UInt64 {
+@Sendable public func FfiConverterTypeLoginClient_lower(_ value: LoginClient) -> UInt64 {
     return FfiConverterTypeLoginClient.lower(value)
 }
 
@@ -8749,7 +8843,7 @@ public func FfiConverterTypeManagedSettingsBindingClient_lift(_ handle: UInt64) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeManagedSettingsBindingClient_lower(_ value: ManagedSettingsBindingClient) -> UInt64 {
+@Sendable public func FfiConverterTypeManagedSettingsBindingClient_lower(_ value: ManagedSettingsBindingClient) -> UInt64 {
     return FfiConverterTypeManagedSettingsBindingClient.lower(value)
 }
 
@@ -8881,7 +8975,8 @@ fileprivate struct UniffiCallbackInterfaceOnePasswordTwoFactorPrompt {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> String? = {
                 () async throws -> String? in
                 guard let uniffiObj = try? FfiConverterTypeOnePasswordTwoFactorPrompt.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -8891,7 +8986,7 @@ fileprivate struct UniffiCallbackInterfaceOnePasswordTwoFactorPrompt {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: String?) in
+            let uniffiHandleSuccess: @Sendable (String?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -8900,7 +8995,7 @@ fileprivate struct UniffiCallbackInterfaceOnePasswordTwoFactorPrompt {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -8987,7 +9082,7 @@ public func FfiConverterTypeOnePasswordTwoFactorPrompt_lift(_ handle: UInt64) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOnePasswordTwoFactorPrompt_lower(_ value: OnePasswordTwoFactorPrompt) -> UInt64 {
+@Sendable public func FfiConverterTypeOnePasswordTwoFactorPrompt_lower(_ value: OnePasswordTwoFactorPrompt) -> UInt64 {
     return FfiConverterTypeOnePasswordTwoFactorPrompt.lower(value)
 }
 
@@ -9231,7 +9326,9 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> OrganizationSharedKey? = {
                 () async throws -> OrganizationSharedKey? in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9241,7 +9338,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: OrganizationSharedKey?) in
+            let uniffiHandleSuccess: @Sendable (OrganizationSharedKey?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -9250,7 +9347,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -9273,7 +9370,8 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [OrganizationSharedKey] = {
                 () async throws -> [OrganizationSharedKey] in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9282,7 +9380,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [OrganizationSharedKey]) in
+            let uniffiHandleSuccess: @Sendable ([OrganizationSharedKey]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -9291,7 +9389,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -9316,7 +9414,10 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9327,7 +9428,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9335,7 +9436,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9358,7 +9459,9 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9368,7 +9471,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9376,7 +9479,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9399,7 +9502,9 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9409,7 +9514,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9417,7 +9522,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9440,7 +9545,9 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9450,7 +9557,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9458,7 +9565,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9480,7 +9587,8 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9489,7 +9597,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9497,7 +9605,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -9520,7 +9628,9 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeOrganizationSharedKeyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -9530,7 +9640,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -9539,7 +9649,7 @@ fileprivate struct UniffiCallbackInterfaceOrganizationSharedKeyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -9626,7 +9736,7 @@ public func FfiConverterTypeOrganizationSharedKeyRepository_lift(_ handle: UInt6
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationSharedKeyRepository_lower(_ value: OrganizationSharedKeyRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeOrganizationSharedKeyRepository_lower(_ value: OrganizationSharedKeyRepository) -> UInt64 {
     return FfiConverterTypeOrganizationSharedKeyRepository.lower(value)
 }
 
@@ -9768,7 +9878,7 @@ public func FfiConverterTypePasswordHistoryClient_lift(_ handle: UInt64) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordHistoryClient_lower(_ value: PasswordHistoryClient) -> UInt64 {
+@Sendable public func FfiConverterTypePasswordHistoryClient_lower(_ value: PasswordHistoryClient) -> UInt64 {
     return FfiConverterTypePasswordHistoryClient.lower(value)
 }
 
@@ -9981,7 +10091,7 @@ public func FfiConverterTypePlatformClient_lift(_ handle: UInt64) throws -> Plat
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePlatformClient_lower(_ value: PlatformClient) -> UInt64 {
+@Sendable public func FfiConverterTypePlatformClient_lower(_ value: PlatformClient) -> UInt64 {
     return FfiConverterTypePlatformClient.lower(value)
 }
 
@@ -10119,7 +10229,7 @@ public func FfiConverterTypePoliciesClient_lift(_ handle: UInt64) throws -> Poli
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePoliciesClient_lower(_ value: PoliciesClient) -> UInt64 {
+@Sendable public func FfiConverterTypePoliciesClient_lower(_ value: PoliciesClient) -> UInt64 {
     return FfiConverterTypePoliciesClient.lower(value)
 }
 
@@ -10363,7 +10473,9 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Policy? = {
                 () async throws -> Policy? in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10373,7 +10485,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Policy?) in
+            let uniffiHandleSuccess: @Sendable (Policy?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -10382,7 +10494,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -10405,7 +10517,8 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [Policy] = {
                 () async throws -> [Policy] in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10414,7 +10527,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [Policy]) in
+            let uniffiHandleSuccess: @Sendable ([Policy]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -10423,7 +10536,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -10448,7 +10561,10 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10459,7 +10575,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10467,7 +10583,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10490,7 +10606,9 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10500,7 +10618,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10508,7 +10626,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10531,7 +10649,9 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10541,7 +10661,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10549,7 +10669,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10572,7 +10692,9 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10582,7 +10704,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10590,7 +10712,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10612,7 +10734,8 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10621,7 +10744,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10629,7 +10752,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -10652,7 +10775,9 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypePolicyRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -10662,7 +10787,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -10671,7 +10796,7 @@ fileprivate struct UniffiCallbackInterfacePolicyRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -10758,7 +10883,7 @@ public func FfiConverterTypePolicyRepository_lift(_ handle: UInt64) throws -> Po
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicyRepository_lower(_ value: PolicyRepository) -> UInt64 {
+@Sendable public func FfiConverterTypePolicyRepository_lower(_ value: PolicyRepository) -> UInt64 {
     return FfiConverterTypePolicyRepository.lower(value)
 }
 
@@ -11002,7 +11127,9 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> ProfileOrganization? = {
                 () async throws -> ProfileOrganization? in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11012,7 +11139,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ProfileOrganization?) in
+            let uniffiHandleSuccess: @Sendable (ProfileOrganization?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -11021,7 +11148,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -11044,7 +11171,8 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [ProfileOrganization] = {
                 () async throws -> [ProfileOrganization] in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11053,7 +11181,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [ProfileOrganization]) in
+            let uniffiHandleSuccess: @Sendable ([ProfileOrganization]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -11062,7 +11190,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -11087,7 +11215,10 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11098,7 +11229,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11106,7 +11237,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11129,7 +11260,9 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11139,7 +11272,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11147,7 +11280,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11170,7 +11303,9 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11180,7 +11315,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11188,7 +11323,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11211,7 +11346,9 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11221,7 +11358,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11229,7 +11366,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11251,7 +11388,8 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11260,7 +11398,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11268,7 +11406,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -11291,7 +11429,9 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeProfileOrganizationRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -11301,7 +11441,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -11310,7 +11450,7 @@ fileprivate struct UniffiCallbackInterfaceProfileOrganizationRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -11397,7 +11537,7 @@ public func FfiConverterTypeProfileOrganizationRepository_lift(_ handle: UInt64)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeProfileOrganizationRepository_lower(_ value: ProfileOrganizationRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeProfileOrganizationRepository_lower(_ value: ProfileOrganizationRepository) -> UInt64 {
     return FfiConverterTypeProfileOrganizationRepository.lower(value)
 }
 
@@ -11611,7 +11751,7 @@ public func FfiConverterTypeRegistrationClient_lift(_ handle: UInt64) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRegistrationClient_lower(_ value: RegistrationClient) -> UInt64 {
+@Sendable public func FfiConverterTypeRegistrationClient_lower(_ value: RegistrationClient) -> UInt64 {
     return FfiConverterTypeRegistrationClient.lower(value)
 }
 
@@ -11847,7 +11987,7 @@ public func FfiConverterTypeSendClient_lift(_ handle: UInt64) throws -> SendClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendClient_lower(_ value: SendClient) -> UInt64 {
+@Sendable public func FfiConverterTypeSendClient_lower(_ value: SendClient) -> UInt64 {
     return FfiConverterTypeSendClient.lower(value)
 }
 
@@ -12091,7 +12231,9 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Send? = {
                 () async throws -> Send? in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12101,7 +12243,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Send?) in
+            let uniffiHandleSuccess: @Sendable (Send?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12110,7 +12252,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12133,7 +12275,8 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> [Send] = {
                 () async throws -> [Send] in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12142,7 +12285,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [Send]) in
+            let uniffiHandleSuccess: @Sendable ([Send]) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12151,7 +12294,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12176,7 +12319,10 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12187,7 +12333,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12195,7 +12341,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12218,7 +12364,9 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let values = values
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12228,7 +12376,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12236,7 +12384,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12259,7 +12407,9 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12269,7 +12419,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12277,7 +12427,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12300,7 +12450,9 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let keys = keys
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12310,7 +12462,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12318,7 +12470,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12340,7 +12492,8 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12349,7 +12502,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12357,7 +12510,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12380,7 +12533,9 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let id = id
+
+            let makeCall: @Sendable () async throws -> Bool = {
                 () async throws -> Bool in
                 guard let uniffiObj = try? FfiConverterTypeSendRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12390,7 +12545,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Bool) in
+            let uniffiHandleSuccess: @Sendable (Bool) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -12399,7 +12554,7 @@ fileprivate struct UniffiCallbackInterfaceSendRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultI8(
@@ -12486,7 +12641,7 @@ public func FfiConverterTypeSendRepository_lift(_ handle: UInt64) throws -> Send
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendRepository_lower(_ value: SendRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeSendRepository_lower(_ value: SendRepository) -> UInt64 {
     return FfiConverterTypeSendRepository.lower(value)
 }
 
@@ -12778,7 +12933,7 @@ public func FfiConverterTypeServerCommunicationConfigClient_lift(_ handle: UInt6
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeServerCommunicationConfigClient_lower(_ value: ServerCommunicationConfigClient) -> UInt64 {
+@Sendable public func FfiConverterTypeServerCommunicationConfigClient_lower(_ value: ServerCommunicationConfigClient) -> UInt64 {
     return FfiConverterTypeServerCommunicationConfigClient.lower(value)
 }
 
@@ -12932,7 +13087,9 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let domain = domain
+
+            let makeCall: @Sendable () async throws -> ServerCommunicationConfig? = {
                 () async throws -> ServerCommunicationConfig? in
                 guard let uniffiObj = try? FfiConverterTypeServerCommunicationConfigRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12942,7 +13099,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ServerCommunicationConfig?) in
+            let uniffiHandleSuccess: @Sendable (ServerCommunicationConfig?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12951,7 +13108,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -12976,7 +13133,10 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let domain = domain
+            nonisolated(unsafe) let config = config
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeServerCommunicationConfigRepository.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -12987,7 +13147,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -12995,7 +13155,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigRepository {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -13081,7 +13241,7 @@ public func FfiConverterTypeServerCommunicationConfigRepository_lift(_ handle: U
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeServerCommunicationConfigRepository_lower(_ value: ServerCommunicationConfigRepository) -> UInt64 {
+@Sendable public func FfiConverterTypeServerCommunicationConfigRepository_lower(_ value: ServerCommunicationConfigRepository) -> UInt64 {
     return FfiConverterTypeServerCommunicationConfigRepository.lower(value)
 }
 
@@ -13212,7 +13372,7 @@ public func FfiConverterTypeSshClient_lift(_ handle: UInt64) throws -> SshClient
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSshClient_lower(_ value: SshClient) -> UInt64 {
+@Sendable public func FfiConverterTypeSshClient_lower(_ value: SshClient) -> UInt64 {
     return FfiConverterTypeSshClient.lower(value)
 }
 
@@ -13329,7 +13489,7 @@ public func FfiConverterTypeStateClient_lift(_ handle: UInt64) throws -> StateCl
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStateClient_lower(_ value: StateClient) -> UInt64 {
+@Sendable public func FfiConverterTypeStateClient_lower(_ value: StateClient) -> UInt64 {
     return FfiConverterTypeStateClient.lower(value)
 }
 
@@ -13568,7 +13728,7 @@ public func FfiConverterTypeVaultClient_lift(_ handle: UInt64) throws -> VaultCl
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeVaultClient_lower(_ value: VaultClient) -> UInt64 {
+@Sendable public func FfiConverterTypeVaultClient_lower(_ value: VaultClient) -> UInt64 {
     return FfiConverterTypeVaultClient.lower(value)
 }
 
@@ -13624,7 +13784,7 @@ public func FfiConverterTypeCheckUserAndPickCredentialForCreationResult_lift(_ b
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCheckUserAndPickCredentialForCreationResult_lower(_ value: CheckUserAndPickCredentialForCreationResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeCheckUserAndPickCredentialForCreationResult_lower(_ value: CheckUserAndPickCredentialForCreationResult) -> RustBuffer {
     return FfiConverterTypeCheckUserAndPickCredentialForCreationResult.lower(value)
 }
 
@@ -13678,7 +13838,7 @@ public func FfiConverterTypeCheckUserResult_lift(_ buf: RustBuffer) throws -> Ch
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCheckUserResult_lower(_ value: CheckUserResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeCheckUserResult_lower(_ value: CheckUserResult) -> RustBuffer {
     return FfiConverterTypeCheckUserResult.lower(value)
 }
 
@@ -13728,7 +13888,7 @@ public func FfiConverterTypeCipherViewWrapper_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCipherViewWrapper_lower(_ value: CipherViewWrapper) -> RustBuffer {
+@Sendable public func FfiConverterTypeCipherViewWrapper_lower(_ value: CipherViewWrapper) -> RustBuffer {
     return FfiConverterTypeCipherViewWrapper.lower(value)
 }
 
@@ -13802,7 +13962,7 @@ public func FfiConverterTypeRepositories_lift(_ buf: RustBuffer) throws -> Repos
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRepositories_lower(_ value: Repositories) -> RustBuffer {
+@Sendable public func FfiConverterTypeRepositories_lower(_ value: Repositories) -> RustBuffer {
     return FfiConverterTypeRepositories.lower(value)
 }
 
@@ -14489,7 +14649,7 @@ public func FfiConverterTypeBitwardenError_lift(_ buf: RustBuffer) throws -> Bit
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeBitwardenError_lower(_ value: BitwardenError) -> RustBuffer {
+@Sendable public func FfiConverterTypeBitwardenError_lower(_ value: BitwardenError) -> RustBuffer {
     return FfiConverterTypeBitwardenError.lower(value)
 }
 
@@ -14735,7 +14895,7 @@ public func FfiConverterTypeDeviceAuthKeyCallbackError_lift(_ buf: RustBuffer) t
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyCallbackError_lower(_ value: DeviceAuthKeyCallbackError) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceAuthKeyCallbackError_lower(_ value: DeviceAuthKeyCallbackError) -> RustBuffer {
     return FfiConverterTypeDeviceAuthKeyCallbackError.lower(value)
 }
 
@@ -14822,7 +14982,7 @@ public func FfiConverterTypeFido2CallbackError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFido2CallbackError_lower(_ value: Fido2CallbackError) -> RustBuffer {
+@Sendable public func FfiConverterTypeFido2CallbackError_lower(_ value: Fido2CallbackError) -> RustBuffer {
     return FfiConverterTypeFido2CallbackError.lower(value)
 }
 
@@ -14926,7 +15086,7 @@ public func FfiConverterTypeLogLevel_lift(_ buf: RustBuffer) throws -> LogLevel 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLogLevel_lower(_ value: LogLevel) -> RustBuffer {
+@Sendable public func FfiConverterTypeLogLevel_lower(_ value: LogLevel) -> RustBuffer {
     return FfiConverterTypeLogLevel.lower(value)
 }
 
@@ -15002,7 +15162,7 @@ public func FfiConverterTypeRepositoryError_lift(_ buf: RustBuffer) throws -> Re
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRepositoryError_lower(_ value: RepositoryError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRepositoryError_lower(_ value: RepositoryError) -> RustBuffer {
     return FfiConverterTypeRepositoryError.lower(value)
 }
 
@@ -15091,7 +15251,7 @@ public func FfiConverterTypeUIHint_lift(_ buf: RustBuffer) throws -> UiHint {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUIHint_lower(_ value: UiHint) -> RustBuffer {
+@Sendable public func FfiConverterTypeUIHint_lower(_ value: UiHint) -> RustBuffer {
     return FfiConverterTypeUIHint.lower(value)
 }
 
@@ -16744,9 +16904,9 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 private func uniffiTraitInterfaceCallAsync<T>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -16775,10 +16935,10 @@ private func uniffiTraitInterfaceCallAsync<T>(
 }
 
 private func uniffiTraitInterfaceCallAsyncWithError<T, E>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
-    lowerError: @escaping (E) -> RustBuffer,
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
+    lowerError: @escaping @Sendable (E) -> RustBuffer,
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -16892,748 +17052,748 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_uniffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_func_init_logger() != 23594) {
+    if (uniffi_bitwarden_uniffi_checksum_func_init_logger() != 13154) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_func_validate_client_settings() != 58678) {
+    if (uniffi_bitwarden_uniffi_checksum_func_validate_client_settings() != 26102) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_auth() != 59537) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_auth() != 45489) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_collections() != 51066) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_collections() != 45250) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_crypto() != 45769) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_crypto() != 52469) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_crypto_sync_handler() != 47012) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_crypto_sync_handler() != 50149) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_echo() != 18759) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_echo() != 11521) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_exporters() != 24833) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_exporters() != 41260) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_generators() != 57771) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_generators() != 3220) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_gov_mode() != 46112) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_gov_mode() != 57291) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_http_get() != 38997) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_http_get() != 64570) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_importers() != 45428) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_importers() != 29565) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_km_state_bridge() != 58008) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_km_state_bridge() != 40236) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_platform() != 53022) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_platform() != 25504) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_policies() != 55524) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_policies() != 47505) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_random() != 46393) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_random() != 9835) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_send_sync_handler() != 55269) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_send_sync_handler() != 19507) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_sends() != 45809) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_sends() != 11668) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_ssh() != 4261) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_ssh() != 45388) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_unlock() != 54445) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_unlock() != 40619) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_user_crypto_management() != 21823) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_user_crypto_management() != 24059) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_client_vault() != 29699) {
+    if (uniffi_bitwarden_uniffi_checksum_method_client_vault() != 29163) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_approve_auth_request() != 17094) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_approve_auth_request() != 45273) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_hash_password() != 61907) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_hash_password() != 3549) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_login() != 46246) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_login() != 47505) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_key_connector_keys() != 60670) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_key_connector_keys() != 999) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_register_keys() != 47564) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_register_keys() != 62939) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_register_tde_keys() != 2950) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_register_tde_keys() != 33131) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_new_auth_request() != 55695) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_new_auth_request() != 20080) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_password_strength() != 12596) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_password_strength() != 57969) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_registration() != 45722) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_registration() != 11395) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_satisfies_policy() != 9793) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_satisfies_policy() != 37909) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_trust_device() != 62015) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_trust_device() != 33302) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_password() != 10011) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_password() != 47032) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_password_user_key() != 39290) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_password_user_key() != 22247) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_pin() != 43731) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_pin() != 58707) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_pin_protected_user_key_envelope() != 53516) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_validate_pin_protected_user_key_envelope() != 61950) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_loginclient_get_password_prelogin() != 45652) {
+    if (uniffi_bitwarden_uniffi_checksum_method_loginclient_get_password_prelogin() != 19674) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_loginclient_login_via_password() != 57348) {
+    if (uniffi_bitwarden_uniffi_checksum_method_loginclient_login_via_password() != 46941) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_jit_password_registration() != 1194) {
+    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_jit_password_registration() != 52740) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_key_connector_registration() != 1018) {
+    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_key_connector_registration() != 526) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_tde_registration() != 50071) {
+    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_tde_registration() != 45331) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_user_password_registration() != 53342) {
+    if (uniffi_bitwarden_uniffi_checksum_method_registrationclient_post_keys_for_user_password_registration() != 64236) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_key_connector() != 21093) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_key_connector() != 19691) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_pin_key() != 1868) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_pin_key() != 62019) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_pin_user_key() != 28052) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_derive_pin_user_key() != 17049) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_admin_password_reset() != 59606) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_admin_password_reset() != 33908) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_pin() != 41734) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_pin() != 60340) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_pin_with_encrypted_pin() != 5739) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_enroll_pin_with_encrypted_pin() != 33075) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_key_id_for_symmetric_key() != 23176) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_key_id_for_symmetric_key() != 11828) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_upgraded_user_key() != 39046) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_upgraded_user_key() != 63814) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_user_encryption_key() != 64647) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_get_user_encryption_key() != 23889) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_initialize_org_crypto() != 45336) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_initialize_org_crypto() != 63546) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_initialize_user_crypto() != 44032) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_initialize_user_crypto() != 1577) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_prf_user_key_set() != 22856) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_prf_user_key_set() != 49628) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_update_kdf() != 14848) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_update_kdf() != 50589) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_update_password() != 27576) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_make_update_password() != 49608) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_reinit_user_crypto() != 42065) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cryptoclient_reinit_user_crypto() != 27801) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_logcallback_on_log() != 61483) {
+    if (uniffi_bitwarden_uniffi_checksum_method_logcallback_on_log() != 17080) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_get() != 9861) {
+    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_get() != 64238) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_is_managed() != 33062) {
+    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_is_managed() != 41033) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_update_profile() != 20005) {
+    if (uniffi_bitwarden_uniffi_checksum_method_managedsettingsbindingclient_update_profile() != 36233) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_get() != 40114) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_get() != 22537) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_list() != 23374) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_list() != 4494) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_set() != 532) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_set() != 18620) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_set_bulk() != 19481) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_set_bulk() != 5474) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove() != 981) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove() != 40439) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove_bulk() != 28105) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove_bulk() != 38008) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove_all() != 53222) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_remove_all() != 61705) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_has() != 58925) {
+    if (uniffi_bitwarden_uniffi_checksum_method_cipherrepository_has() != 50993) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_get() != 2563) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_get() != 14711) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_list() != 631) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_list() != 54709) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_set() != 39431) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_set() != 28398) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_set_bulk() != 11537) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_set_bulk() != 27188) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove() != 37172) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove() != 27728) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove_bulk() != 10768) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove_bulk() != 51105) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove_all() != 31989) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_remove_all() != 20786) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_has() != 63963) {
+    if (uniffi_bitwarden_uniffi_checksum_method_folderrepository_has() != 46439) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_get() != 21192) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_get() != 61629) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_list() != 10662) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_list() != 13101) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_set() != 45582) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_set() != 55597) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_set_bulk() != 42734) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_set_bulk() != 8083) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove() != 45738) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove() != 25240) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove_bulk() != 62677) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove_bulk() != 58714) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove_all() != 16336) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_remove_all() != 45091) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_has() != 45093) {
+    if (uniffi_bitwarden_uniffi_checksum_method_localuserdatakeystaterepository_has() != 13653) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_get() != 48660) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_get() != 34249) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_list() != 4427) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_list() != 17973) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_set() != 11656) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_set() != 9078) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_set_bulk() != 34009) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_set_bulk() != 40055) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove() != 31062) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove() != 42048) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove_bulk() != 25744) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove_bulk() != 59407) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove_all() != 57121) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_remove_all() != 29893) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_has() != 60830) {
+    if (uniffi_bitwarden_uniffi_checksum_method_organizationsharedkeyrepository_has() != 61083) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_fido2() != 61611) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_fido2() != 63064) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_fingerprint() != 42654) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_fingerprint() != 10078) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_load_flags() != 54468) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_load_flags() != 58183) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_server_communication_config() != 5780) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_server_communication_config() != 20141) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_state() != 7453) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_state() != 28945) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_user_fingerprint() != 46534) {
+    if (uniffi_bitwarden_uniffi_checksum_method_platformclient_user_fingerprint() != 58588) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_get() != 14250) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_get() != 23938) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_list() != 9576) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_list() != 64621) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_set() != 37644) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_set() != 65373) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_set_bulk() != 50828) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_set_bulk() != 22695) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove() != 9902) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove() != 55137) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove_bulk() != 9664) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove_bulk() != 62499) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove_all() != 5488) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_remove_all() != 50431) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_has() != 34350) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policyrepository_has() != 9137) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_get() != 57365) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_get() != 60138) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_list() != 54843) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_list() != 352) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_set() != 49986) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_set() != 33214) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_set_bulk() != 18189) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_set_bulk() != 65171) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove() != 737) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove() != 2874) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove_bulk() != 55299) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove_bulk() != 13327) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove_all() != 52193) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_remove_all() != 58528) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_has() != 22169) {
+    if (uniffi_bitwarden_uniffi_checksum_method_profileorganizationrepository_has() != 60236) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_get() != 43169) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_get() != 24736) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_list() != 57854) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_list() != 24324) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_set() != 12833) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_set() != 51263) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_set_bulk() != 15210) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_set_bulk() != 6978) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove() != 31811) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove() != 13749) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove_bulk() != 9675) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove_bulk() != 1939) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove_all() != 8644) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_remove_all() != 11787) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_has() != 35729) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendrepository_has() != 13659) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_stateclient_register_client_managed_repositories() != 35976) {
+    if (uniffi_bitwarden_uniffi_checksum_method_stateclient_register_client_managed_repositories() != 47477) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_authenticator() != 63027) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_authenticator() != 61366) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_client() != 35328) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_client() != 9100) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_device_auth_key_authenticator() != 36171) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_device_auth_key_authenticator() != 33802) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_get_fido2_autofill_credentials() != 41808) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2_get_fido2_autofill_credentials() != 7638) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_credentials_for_autofill() != 32848) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_credentials_for_autofill() != 31129) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_get_assertion() != 50746) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_get_assertion() != 14405) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_make_credential() != 28663) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_make_credential() != 47660) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_silently_discover_credentials() != 16027) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2authenticator_silently_discover_credentials() != 23214) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2client_authenticate() != 21889) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2client_authenticate() != 22346) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2client_register() != 55486) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientfido2client_register() != 48588) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_find_credentials() != 59591) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_find_credentials() != 52698) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_all_credentials() != 64262) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_all_credentials() != 39572) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_save_credential() != 46529) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2credentialstore_save_credential() != 58998) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_check_user() != 25911) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_check_user() != 16709) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_pick_credential_for_authentication() != 28524) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_pick_credential_for_authentication() != 23967) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_check_user_and_pick_credential_for_creation() != 37169) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_check_user_and_pick_credential_for_creation() != 6363) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_is_verification_enabled() != 44255) {
+    if (uniffi_bitwarden_uniffi_checksum_method_fido2userinterface_is_verification_enabled() != 8457) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_assert_device_auth_key() != 32743) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_assert_device_auth_key() != 12244) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_create_device_auth_key() != 5658) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_create_device_auth_key() != 37937) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_unregister_device_auth_key() != 17143) {
+    if (uniffi_bitwarden_uniffi_checksum_method_clientdeviceauthkeyauthenticator_unregister_device_auth_key() != 30935) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_create_record() != 10490) {
+    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_create_record() != 55364) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_create_metadata() != 6838) {
+    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_create_metadata() != 52772) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_get_metadata() != 48749) {
+    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_get_metadata() != 2227) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_get_record() != 47909) {
+    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_get_record() != 45100) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_delete_record_and_metadata() != 35502) {
+    if (uniffi_bitwarden_uniffi_checksum_method_deviceauthkeystore_delete_record_and_metadata() != 55374) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_acquire_cookie() != 45044) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_acquire_cookie() != 36091) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_cookies() != 22045) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_cookies() != 57509) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_get_config() != 22399) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_get_config() != 1846) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_get_cookies() != 45269) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_get_cookies() != 23157) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_needs_bootstrap() != 57435) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_needs_bootstrap() != 40886) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_set_communication_type() != 38990) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_set_communication_type() != 8284) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_set_communication_type_v2() != 56506) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigclient_set_communication_type_v2() != 18561) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigrepository_get() != 49702) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigrepository_get() != 947) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigrepository_save() != 7246) {
+    if (uniffi_bitwarden_uniffi_checksum_method_servercommunicationconfigrepository_save() != 5131) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_policiesclient_filter_by_type() != 50168) {
+    if (uniffi_bitwarden_uniffi_checksum_method_policiesclient_filter_by_type() != 14548) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_cxf() != 6329) {
+    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_cxf() != 9094) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_organization_vault() != 36740) {
+    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_organization_vault() != 32769) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_vault() != 55579) {
+    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_export_vault() != 6990) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_import_cxf() != 28199) {
+    if (uniffi_bitwarden_uniffi_checksum_method_exporterclient_import_cxf() != 34089) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_passphrase() != 35555) {
+    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_passphrase() != 30616) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_password() != 2777) {
+    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_password() != 63304) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_password_rules() != 29165) {
+    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_password_rules() != 24129) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_username() != 13146) {
+    if (uniffi_bitwarden_uniffi_checksum_method_generatorclients_username() != 7700) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_importerclient_import_kdbx() != 13340) {
+    if (uniffi_bitwarden_uniffi_checksum_method_importerclient_import_kdbx() != 27229) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_importerclient_import_onepassword() != 371) {
+    if (uniffi_bitwarden_uniffi_checksum_method_importerclient_import_onepassword() != 28086) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_onepasswordtwofactorprompt_provide_totp() != 26998) {
+    if (uniffi_bitwarden_uniffi_checksum_method_onepasswordtwofactorprompt_provide_totp() != 28574) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt() != 15802) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt() != 19933) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_buffer() != 7265) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_buffer() != 40508) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_file() != 57723) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_file() != 24188) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_list() != 30313) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_decrypt_list() != 32996) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt() != 43042) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt() != 24179) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt_buffer() != 59327) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt_buffer() != 26355) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt_file() != 53551) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sendclient_encrypt_file() != 57681) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sshclient_generate_ssh_key() != 51701) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sshclient_generate_ssh_key() != 47434) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_sshclient_import_ssh_key() != 54881) {
+    if (uniffi_bitwarden_uniffi_checksum_method_sshclient_import_ssh_key() != 62371) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_attachments() != 62056) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_attachments() != 42116) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_ciphers() != 36566) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_ciphers() != 62876) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_collections() != 62903) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_collections() != 51427) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_folders() != 58285) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_folders() != 59650) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_generate_totp() != 45864) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_generate_totp() != 44531) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_generate_totp_cipher_view() != 2597) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_generate_totp_cipher_view() != 51340) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_password_history() != 39367) {
+    if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_password_history() != 15831) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_create_attachment() != 45300) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_create_attachment() != 56515) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_buffer() != 55499) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_buffer() != 18792) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_file() != 62701) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_file() != 39464) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_delete_attachment() != 28586) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_delete_attachment() != 13223) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_buffer() != 50665) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_buffer() != 50900) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_file() != 15093) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_file() != 63148) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_get_attachment_download_url() != 19940) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_get_attachment_download_url() != 54925) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_renew_file_upload_url() != 45596) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_renew_file_upload_url() != 5930) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_upgrade_attachment() != 60485) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_upgrade_attachment() != 7791) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_bulk_update_collections() != 54242) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_bulk_update_collections() != 11189) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_create() != 7031) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_create() != 31503) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt() != 48892) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt() != 5078) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list() != 44941) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list() != 26568) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list_full_with_failures() != 62164) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list_full_with_failures() != 28075) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list_with_failures() != 51963) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list_with_failures() != 28216) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete() != 33514) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete() != 34212) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete_many() != 26501) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete_many() != 46853) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit() != 49878) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit() != 55997) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit_gated() != 60708) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit_gated() != 47269) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit_partial() != 13800) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit_partial() != 56215) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_encrypt() != 40027) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_encrypt() != 3991) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_encrypt_list() != 49913) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_encrypt_list() != 37181) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get() != 54772) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get() != 61600) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get_all() != 38597) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get_all() != 11424) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_list() != 26843) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_list() != 18653) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_many() != 9654) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_many() != 51057) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_to_organization() != 19757) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_to_organization() != 7452) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_prepare_ciphers_for_bulk_share() != 17223) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_prepare_ciphers_for_bulk_share() != 28788) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore() != 33204) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore() != 15431) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore_many() != 22455) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore_many() != 19791) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_cipher() != 62165) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_cipher() != 14608) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_ciphers_bulk() != 34873) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_ciphers_bulk() != 18789) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete() != 13041) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete() != 15789) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete_many() != 57434) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete_many() != 39000) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_update_collection() != 21435) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_update_collection() != 19455) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_ancestors() != 12701) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_ancestors() != 47346) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_children() != 64647) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_children() != 59002) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_item() != 63849) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_item() != 24865) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_parent() != 62892) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_parent() != 63495) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_flat_items() != 58779) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_flat_items() != 45107) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_item_for_view() != 58847) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_item_for_view() != 16224) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_root_items() != 15717) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionviewtree_get_root_items() != 32016) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt() != 62986) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt() != 57301) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt_list() != 30704) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt_list() != 36758) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt_list_with_failures() != 58617) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_decrypt_list_with_failures() != 4255) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_encrypt() != 42198) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_encrypt() != 20694) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_encrypt_list() != 3502) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_encrypt_list() != 45528) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_get_collection_tree() != 49401) {
+    if (uniffi_bitwarden_uniffi_checksum_method_collectionsclient_get_collection_tree() != 48543) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_create() != 41134) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_create() != 63373) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_decrypt() != 19789) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_decrypt() != 19748) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_decrypt_list() != 4329) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_decrypt_list() != 14519) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_edit() != 28453) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_edit() != 37825) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_encrypt() != 32939) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_encrypt() != 16753) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_get() != 35839) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_get() != 46320) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_list() != 26897) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_list() != 39169) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_passwordhistoryclient_decrypt_list() != 18488) {
+    if (uniffi_bitwarden_uniffi_checksum_method_passwordhistoryclient_decrypt_list() != 22951) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_passwordhistoryclient_encrypt() != 49379) {
+    if (uniffi_bitwarden_uniffi_checksum_method_passwordhistoryclient_encrypt() != 20011) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_constructor_client_new() != 53494) {
+    if (uniffi_bitwarden_uniffi_checksum_constructor_client_new() != 63109) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_constructor_managedsettingsbindingclient_new() != 23819) {
+    if (uniffi_bitwarden_uniffi_checksum_constructor_managedsettingsbindingclient_new() != 27682) {
         return InitializationResult.apiChecksumMismatch
     }
 

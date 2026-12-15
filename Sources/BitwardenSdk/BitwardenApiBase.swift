@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -712,7 +734,10 @@ fileprivate struct UniffiCallbackInterfaceClientCertSigner {
             uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let scheme = scheme
+            nonisolated(unsafe) let message = message
+
+            let makeCall: @Sendable () throws -> Data = {
                 () throws -> Data in
                 guard let uniffiObj = try? FfiConverterTypeClientCertSigner.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -737,7 +762,8 @@ fileprivate struct UniffiCallbackInterfaceClientCertSigner {
             uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () throws -> [TlsSigScheme] = {
                 () throws -> [TlsSigScheme] in
                 guard let uniffiObj = try? FfiConverterTypeClientCertSigner.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -824,7 +850,7 @@ public func FfiConverterTypeClientCertSigner_lift(_ handle: UInt64) throws -> Cl
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientCertSigner_lower(_ value: ClientCertSigner) -> UInt64 {
+@Sendable public func FfiConverterTypeClientCertSigner_lower(_ value: ClientCertSigner) -> UInt64 {
     return FfiConverterTypeClientCertSigner.lower(value)
 }
 
@@ -958,7 +984,7 @@ public func FfiConverterTypeClientCertificate_lift(_ handle: UInt64) throws -> C
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientCertificate_lower(_ value: ClientCertificate) -> UInt64 {
+@Sendable public func FfiConverterTypeClientCertificate_lower(_ value: ClientCertificate) -> UInt64 {
     return FfiConverterTypeClientCertificate.lower(value)
 }
 
@@ -1029,7 +1055,7 @@ public func FfiConverterTypeResponseContent_lift(_ buf: RustBuffer) throws -> Re
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeResponseContent_lower(_ value: ResponseContent) -> RustBuffer {
+@Sendable public func FfiConverterTypeResponseContent_lower(_ value: ResponseContent) -> RustBuffer {
     return FfiConverterTypeResponseContent.lower(value)
 }
 
@@ -1154,7 +1180,7 @@ public func FfiConverterTypeApiError_lift(_ buf: RustBuffer) throws -> ApiError 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeApiError_lower(_ value: ApiError) -> RustBuffer {
+@Sendable public func FfiConverterTypeApiError_lower(_ value: ApiError) -> RustBuffer {
     return FfiConverterTypeApiError.lower(value)
 }
 
@@ -1254,7 +1280,7 @@ public func FfiConverterTypeClientCertSignerError_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientCertSignerError_lower(_ value: ClientCertSignerError) -> RustBuffer {
+@Sendable public func FfiConverterTypeClientCertSignerError_lower(_ value: ClientCertSignerError) -> RustBuffer {
     return FfiConverterTypeClientCertSignerError.lower(value)
 }
 
@@ -1388,7 +1414,7 @@ public func FfiConverterTypeTlsSigScheme_lift(_ buf: RustBuffer) throws -> TlsSi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTlsSigScheme_lower(_ value: TlsSigScheme) -> RustBuffer {
+@Sendable public func FfiConverterTypeTlsSigScheme_lower(_ value: TlsSigScheme) -> RustBuffer {
     return FfiConverterTypeTlsSigScheme.lower(value)
 }
 
@@ -1478,7 +1504,7 @@ public func FfiConverterTypeStatusCode_lift(_ value: UInt16) throws -> StatusCod
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStatusCode_lower(_ value: StatusCode) -> UInt16 {
+@Sendable public func FfiConverterTypeStatusCode_lower(_ value: StatusCode) -> UInt16 {
     return FfiConverterTypeStatusCode.lower(value)
 }
 
@@ -1492,19 +1518,19 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_api_base_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_sign() != 63670) {
+    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_sign() != 4306) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_schemes() != 50853) {
+    if (uniffi_bitwarden_api_base_checksum_method_clientcertsigner_schemes() != 61992) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_api_base_checksum_constructor_clientcertificate_new() != 1998) {
+    if (uniffi_bitwarden_api_base_checksum_constructor_clientcertificate_new() != 21334) {
         return InitializationResult.apiChecksumMismatch
     }
 

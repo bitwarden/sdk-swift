@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -673,7 +695,9 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigPlatformApi {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let vaultUrl = vaultUrl
+
+            let makeCall: @Sendable () async throws -> [AcquiredCookie]? = {
                 () async throws -> [AcquiredCookie]? in
                 guard let uniffiObj = try? FfiConverterTypeServerCommunicationConfigPlatformApi.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -683,7 +707,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigPlatformApi {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: [AcquiredCookie]?) in
+            let uniffiHandleSuccess: @Sendable ([AcquiredCookie]?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -692,7 +716,7 @@ fileprivate struct UniffiCallbackInterfaceServerCommunicationConfigPlatformApi {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -778,7 +802,7 @@ public func FfiConverterTypeServerCommunicationConfigPlatformApi_lift(_ handle: 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeServerCommunicationConfigPlatformApi_lower(_ value: ServerCommunicationConfigPlatformApi) -> UInt64 {
+@Sendable public func FfiConverterTypeServerCommunicationConfigPlatformApi_lower(_ value: ServerCommunicationConfigPlatformApi) -> UInt64 {
     return FfiConverterTypeServerCommunicationConfigPlatformApi.lower(value)
 }
 
@@ -859,7 +883,7 @@ public func FfiConverterTypeAcquiredCookie_lift(_ buf: RustBuffer) throws -> Acq
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAcquiredCookie_lower(_ value: AcquiredCookie) -> RustBuffer {
+@Sendable public func FfiConverterTypeAcquiredCookie_lower(_ value: AcquiredCookie) -> RustBuffer {
     return FfiConverterTypeAcquiredCookie.lower(value)
 }
 
@@ -918,7 +942,7 @@ public func FfiConverterTypeServerCommunicationConfig_lift(_ buf: RustBuffer) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeServerCommunicationConfig_lower(_ value: ServerCommunicationConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeServerCommunicationConfig_lower(_ value: ServerCommunicationConfig) -> RustBuffer {
     return FfiConverterTypeServerCommunicationConfig.lower(value)
 }
 
@@ -983,7 +1007,7 @@ public func FfiConverterTypeSetCommunicationTypeRequest_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSetCommunicationTypeRequest_lower(_ value: SetCommunicationTypeRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeSetCommunicationTypeRequest_lower(_ value: SetCommunicationTypeRequest) -> RustBuffer {
     return FfiConverterTypeSetCommunicationTypeRequest.lower(value)
 }
 
@@ -1098,7 +1122,7 @@ public func FfiConverterTypeSsoCookieVendorConfig_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSsoCookieVendorConfig_lower(_ value: SsoCookieVendorConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeSsoCookieVendorConfig_lower(_ value: SsoCookieVendorConfig) -> RustBuffer {
     return FfiConverterTypeSsoCookieVendorConfig.lower(value)
 }
 
@@ -1195,7 +1219,7 @@ public func FfiConverterTypeSsoCookieVendorConfigRequest_lift(_ buf: RustBuffer)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSsoCookieVendorConfigRequest_lower(_ value: SsoCookieVendorConfigRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeSsoCookieVendorConfigRequest_lower(_ value: SsoCookieVendorConfigRequest) -> RustBuffer {
     return FfiConverterTypeSsoCookieVendorConfigRequest.lower(value)
 }
 
@@ -1320,7 +1344,7 @@ public func FfiConverterTypeAcquireCookieError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAcquireCookieError_lower(_ value: AcquireCookieError) -> RustBuffer {
+@Sendable public func FfiConverterTypeAcquireCookieError_lower(_ value: AcquireCookieError) -> RustBuffer {
     return FfiConverterTypeAcquireCookieError.lower(value)
 }
 
@@ -1397,7 +1421,7 @@ public func FfiConverterTypeBootstrapConfig_lift(_ buf: RustBuffer) throws -> Bo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeBootstrapConfig_lower(_ value: BootstrapConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeBootstrapConfig_lower(_ value: BootstrapConfig) -> RustBuffer {
     return FfiConverterTypeBootstrapConfig.lower(value)
 }
 
@@ -1475,7 +1499,7 @@ public func FfiConverterTypeBootstrapConfigRequest_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeBootstrapConfigRequest_lower(_ value: BootstrapConfigRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeBootstrapConfigRequest_lower(_ value: BootstrapConfigRequest) -> RustBuffer {
     return FfiConverterTypeBootstrapConfigRequest.lower(value)
 }
 
@@ -1568,7 +1592,7 @@ public func FfiConverterTypeServerCommunicationConfigRepositoryError_lift(_ buf:
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeServerCommunicationConfigRepositoryError_lower(_ value: ServerCommunicationConfigRepositoryError) -> RustBuffer {
+@Sendable public func FfiConverterTypeServerCommunicationConfigRepositoryError_lower(_ value: ServerCommunicationConfigRepositoryError) -> RustBuffer {
     return FfiConverterTypeServerCommunicationConfigRepositoryError.lower(value)
 }
 
@@ -1693,9 +1717,9 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 private func uniffiTraitInterfaceCallAsync<T>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -1724,10 +1748,10 @@ private func uniffiTraitInterfaceCallAsync<T>(
 }
 
 private func uniffiTraitInterfaceCallAsyncWithError<T, E>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
-    lowerError: @escaping (E) -> RustBuffer,
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
+    lowerError: @escaping @Sendable (E) -> RustBuffer,
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -1792,13 +1816,13 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_server_communication_config_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_server_communication_config_checksum_method_servercommunicationconfigplatformapi_acquire_cookies() != 12058) {
+    if (uniffi_bitwarden_server_communication_config_checksum_method_servercommunicationconfigplatformapi_acquire_cookies() != 29191) {
         return InitializationResult.apiChecksumMismatch
     }
 

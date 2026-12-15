@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -619,7 +641,7 @@ public func FfiConverterTypeKeyAlgorithm_lift(_ buf: RustBuffer) throws -> KeyAl
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyAlgorithm_lower(_ value: KeyAlgorithm) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyAlgorithm_lower(_ value: KeyAlgorithm) -> RustBuffer {
     return FfiConverterTypeKeyAlgorithm.lower(value)
 }
 
@@ -703,7 +725,7 @@ public func FfiConverterTypeKeyGenerationError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyGenerationError_lower(_ value: KeyGenerationError) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyGenerationError_lower(_ value: KeyGenerationError) -> RustBuffer {
     return FfiConverterTypeKeyGenerationError.lower(value)
 }
 
@@ -778,7 +800,7 @@ public func FfiConverterTypeSshKeyExportError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSshKeyExportError_lower(_ value: SshKeyExportError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSshKeyExportError_lower(_ value: SshKeyExportError) -> RustBuffer {
     return FfiConverterTypeSshKeyExportError.lower(value)
 }
 
@@ -877,7 +899,7 @@ public func FfiConverterTypeSshKeyImportError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSshKeyImportError_lower(_ value: SshKeyImportError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSshKeyImportError_lower(_ value: SshKeyImportError) -> RustBuffer {
     return FfiConverterTypeSshKeyImportError.lower(value)
 }
 
@@ -890,7 +912,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_ssh_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -646,7 +668,7 @@ public func FfiConverterTypeAutomaticAppLogInPolicyData_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAutomaticAppLogInPolicyData_lower(_ value: AutomaticAppLogInPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeAutomaticAppLogInPolicyData_lower(_ value: AutomaticAppLogInPolicyData) -> RustBuffer {
     return FfiConverterTypeAutomaticAppLogInPolicyData.lower(value)
 }
 
@@ -709,7 +731,7 @@ public func FfiConverterTypeFillAssistPolicyData_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFillAssistPolicyData_lower(_ value: FillAssistPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeFillAssistPolicyData_lower(_ value: FillAssistPolicyData) -> RustBuffer {
     return FfiConverterTypeFillAssistPolicyData.lower(value)
 }
 
@@ -840,7 +862,7 @@ public func FfiConverterTypeMasterPasswordPolicyData_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMasterPasswordPolicyData_lower(_ value: MasterPasswordPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeMasterPasswordPolicyData_lower(_ value: MasterPasswordPolicyData) -> RustBuffer {
     return FfiConverterTypeMasterPasswordPolicyData.lower(value)
 }
 
@@ -919,7 +941,7 @@ public func FfiConverterTypeMaximumVaultTimeoutPolicyData_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMaximumVaultTimeoutPolicyData_lower(_ value: MaximumVaultTimeoutPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeMaximumVaultTimeoutPolicyData_lower(_ value: MaximumVaultTimeoutPolicyData) -> RustBuffer {
     return FfiConverterTypeMaximumVaultTimeoutPolicyData.lower(value)
 }
 
@@ -982,7 +1004,7 @@ public func FfiConverterTypeOrganizationDataOwnershipPolicyData_lift(_ buf: Rust
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationDataOwnershipPolicyData_lower(_ value: OrganizationDataOwnershipPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrganizationDataOwnershipPolicyData_lower(_ value: OrganizationDataOwnershipPolicyData) -> RustBuffer {
     return FfiConverterTypeOrganizationDataOwnershipPolicyData.lower(value)
 }
 
@@ -1072,7 +1094,7 @@ public func FfiConverterTypeOrganizationUserNotificationPolicyData_lift(_ buf: R
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationUserNotificationPolicyData_lower(_ value: OrganizationUserNotificationPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrganizationUserNotificationPolicyData_lower(_ value: OrganizationUserNotificationPolicyData) -> RustBuffer {
     return FfiConverterTypeOrganizationUserNotificationPolicyData.lower(value)
 }
 
@@ -1185,7 +1207,7 @@ public func FfiConverterTypeOrganizationUserPolicyContext_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationUserPolicyContext_lower(_ value: OrganizationUserPolicyContext) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrganizationUserPolicyContext_lower(_ value: OrganizationUserPolicyContext) -> RustBuffer {
     return FfiConverterTypeOrganizationUserPolicyContext.lower(value)
 }
 
@@ -1345,7 +1367,7 @@ public func FfiConverterTypePasswordGeneratorPolicyData_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordGeneratorPolicyData_lower(_ value: PasswordGeneratorPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordGeneratorPolicyData_lower(_ value: PasswordGeneratorPolicyData) -> RustBuffer {
     return FfiConverterTypePasswordGeneratorPolicyData.lower(value)
 }
 
@@ -1457,7 +1479,7 @@ public func FfiConverterTypePolicy_lift(_ buf: RustBuffer) throws -> Policy {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicy_lower(_ value: Policy) -> RustBuffer {
+@Sendable public func FfiConverterTypePolicy_lower(_ value: Policy) -> RustBuffer {
     return FfiConverterTypePolicy.lower(value)
 }
 
@@ -1540,7 +1562,7 @@ public func FfiConverterTypePolicyDecisionErased_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicyDecisionErased_lower(_ value: PolicyDecisionErased) -> RustBuffer {
+@Sendable public func FfiConverterTypePolicyDecisionErased_lower(_ value: PolicyDecisionErased) -> RustBuffer {
     return FfiConverterTypePolicyDecisionErased.lower(value)
 }
 
@@ -1601,7 +1623,7 @@ public func FfiConverterTypeResetPasswordPolicyData_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeResetPasswordPolicyData_lower(_ value: ResetPasswordPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeResetPasswordPolicyData_lower(_ value: ResetPasswordPolicyData) -> RustBuffer {
     return FfiConverterTypeResetPasswordPolicyData.lower(value)
 }
 
@@ -1662,7 +1684,7 @@ public func FfiConverterTypeSendOptionsPolicyData_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendOptionsPolicyData_lower(_ value: SendOptionsPolicyData) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendOptionsPolicyData_lower(_ value: SendOptionsPolicyData) -> RustBuffer {
     return FfiConverterTypeSendOptionsPolicyData.lower(value)
 }
 
@@ -1737,7 +1759,7 @@ public func FfiConverterTypePasswordGeneratorType_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordGeneratorType_lower(_ value: PasswordGeneratorType) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordGeneratorType_lower(_ value: PasswordGeneratorType) -> RustBuffer {
     return FfiConverterTypePasswordGeneratorType.lower(value)
 }
 
@@ -1996,7 +2018,7 @@ public func FfiConverterTypePolicyDataType_lift(_ buf: RustBuffer) throws -> Pol
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicyDataType_lower(_ value: PolicyDataType) -> RustBuffer {
+@Sendable public func FfiConverterTypePolicyDataType_lower(_ value: PolicyDataType) -> RustBuffer {
     return FfiConverterTypePolicyDataType.lower(value)
 }
 
@@ -2307,7 +2329,7 @@ public func FfiConverterTypePolicyType_lift(_ buf: RustBuffer) throws -> PolicyT
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicyType_lower(_ value: PolicyType) -> RustBuffer {
+@Sendable public func FfiConverterTypePolicyType_lower(_ value: PolicyType) -> RustBuffer {
     return FfiConverterTypePolicyType.lower(value)
 }
 
@@ -2382,7 +2404,7 @@ public func FfiConverterTypeVaultTimeoutAction_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeVaultTimeoutAction_lower(_ value: VaultTimeoutAction) -> RustBuffer {
+@Sendable public func FfiConverterTypeVaultTimeoutAction_lower(_ value: VaultTimeoutAction) -> RustBuffer {
     return FfiConverterTypeVaultTimeoutAction.lower(value)
 }
 
@@ -2488,7 +2510,7 @@ public func FfiConverterTypeVaultTimeoutType_lift(_ buf: RustBuffer) throws -> V
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeVaultTimeoutType_lower(_ value: VaultTimeoutType) -> RustBuffer {
+@Sendable public func FfiConverterTypeVaultTimeoutType_lower(_ value: VaultTimeoutType) -> RustBuffer {
     return FfiConverterTypeVaultTimeoutType.lower(value)
 }
 
@@ -2696,7 +2718,7 @@ public func FfiConverterTypePolicyId_lift(_ value: RustBuffer) throws -> PolicyI
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePolicyId_lower(_ value: PolicyId) -> RustBuffer {
+@Sendable public func FfiConverterTypePolicyId_lower(_ value: PolicyId) -> RustBuffer {
     return FfiConverterTypePolicyId.lower(value)
 }
 
@@ -2710,7 +2732,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_policies_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -838,7 +860,7 @@ public func FfiConverterTypePinSettingsClient_lift(_ handle: UInt64) throws -> P
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePinSettingsClient_lower(_ value: PinSettingsClient) -> UInt64 {
+@Sendable public func FfiConverterTypePinSettingsClient_lower(_ value: PinSettingsClient) -> UInt64 {
     return FfiConverterTypePinSettingsClient.lower(value)
 }
 
@@ -1106,7 +1128,7 @@ public func FfiConverterTypeUserCryptoManagementClient_lift(_ handle: UInt64) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserCryptoManagementClient_lower(_ value: UserCryptoManagementClient) -> UInt64 {
+@Sendable public func FfiConverterTypeUserCryptoManagementClient_lower(_ value: UserCryptoManagementClient) -> UInt64 {
     return FfiConverterTypeUserCryptoManagementClient.lower(value)
 }
 
@@ -1174,7 +1196,7 @@ public func FfiConverterTypePasswordChangeAndRotateUserKeysRequest_lift(_ buf: R
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordChangeAndRotateUserKeysRequest_lower(_ value: PasswordChangeAndRotateUserKeysRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordChangeAndRotateUserKeysRequest_lower(_ value: PasswordChangeAndRotateUserKeysRequest) -> RustBuffer {
     return FfiConverterTypePasswordChangeAndRotateUserKeysRequest.lower(value)
 }
 
@@ -1244,7 +1266,7 @@ public func FfiConverterTypeRotateUserKeysRequest_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRotateUserKeysRequest_lower(_ value: RotateUserKeysRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeRotateUserKeysRequest_lower(_ value: RotateUserKeysRequest) -> RustBuffer {
     return FfiConverterTypeRotateUserKeysRequest.lower(value)
 }
 
@@ -1358,7 +1380,7 @@ public func FfiConverterTypeChangeKdfError_lift(_ buf: RustBuffer) throws -> Cha
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeChangeKdfError_lower(_ value: ChangeKdfError) -> RustBuffer {
+@Sendable public func FfiConverterTypeChangeKdfError_lower(_ value: ChangeKdfError) -> RustBuffer {
     return FfiConverterTypeChangeKdfError.lower(value)
 }
 
@@ -1472,7 +1494,7 @@ public func FfiConverterTypeKeyIdBackfillError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyIdBackfillError_lower(_ value: KeyIdBackfillError) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyIdBackfillError_lower(_ value: KeyIdBackfillError) -> RustBuffer {
     return FfiConverterTypeKeyIdBackfillError.lower(value)
 }
 
@@ -1563,7 +1585,7 @@ public func FfiConverterTypeKeyPairRegenerationError_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyPairRegenerationError_lower(_ value: KeyPairRegenerationError) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyPairRegenerationError_lower(_ value: KeyPairRegenerationError) -> RustBuffer {
     return FfiConverterTypeKeyPairRegenerationError.lower(value)
 }
 
@@ -1650,7 +1672,7 @@ public func FfiConverterTypeKeyRotationMethod_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyRotationMethod_lower(_ value: KeyRotationMethod) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyRotationMethod_lower(_ value: KeyRotationMethod) -> RustBuffer {
     return FfiConverterTypeKeyRotationMethod.lower(value)
 }
 
@@ -1750,7 +1772,7 @@ public func FfiConverterTypeMigrateToKeyConnectorError_lift(_ buf: RustBuffer) t
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMigrateToKeyConnectorError_lower(_ value: MigrateToKeyConnectorError) -> RustBuffer {
+@Sendable public func FfiConverterTypeMigrateToKeyConnectorError_lower(_ value: MigrateToKeyConnectorError) -> RustBuffer {
     return FfiConverterTypeMigrateToKeyConnectorError.lower(value)
 }
 
@@ -1824,7 +1846,7 @@ public func FfiConverterTypeMigrationPermission_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMigrationPermission_lower(_ value: MigrationPermission) -> RustBuffer {
+@Sendable public func FfiConverterTypeMigrationPermission_lower(_ value: MigrationPermission) -> RustBuffer {
     return FfiConverterTypeMigrationPermission.lower(value)
 }
 
@@ -1906,7 +1928,7 @@ public func FfiConverterTypePinSettingsError_lift(_ buf: RustBuffer) throws -> P
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePinSettingsError_lower(_ value: PinSettingsError) -> RustBuffer {
+@Sendable public func FfiConverterTypePinSettingsError_lower(_ value: PinSettingsError) -> RustBuffer {
     return FfiConverterTypePinSettingsError.lower(value)
 }
 
@@ -2029,7 +2051,7 @@ public func FfiConverterTypeRotateUserKeysError_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRotateUserKeysError_lower(_ value: RotateUserKeysError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRotateUserKeysError_lower(_ value: RotateUserKeysError) -> RustBuffer {
     return FfiConverterTypeRotateUserKeysError.lower(value)
 }
 
@@ -2112,7 +2134,7 @@ public func FfiConverterTypeSyncError_lift(_ buf: RustBuffer) throws -> SyncErro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSyncError_lower(_ value: SyncError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSyncError_lower(_ value: SyncError) -> RustBuffer {
     return FfiConverterTypeSyncError.lower(value)
 }
 
@@ -2184,7 +2206,7 @@ public func FfiConverterTypeUpgradeTokenAction_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUpgradeTokenAction_lower(_ value: UpgradeTokenAction) -> RustBuffer {
+@Sendable public func FfiConverterTypeUpgradeTokenAction_lower(_ value: UpgradeTokenAction) -> RustBuffer {
     return FfiConverterTypeUpgradeTokenAction.lower(value)
 }
 
@@ -2343,46 +2365,46 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_user_crypto_management_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_lock_type() != 12547) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_lock_type() != 21868) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_pin() != 9959) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_pin() != 22754) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_pin_length() != 52322) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_pin_length() != 51526) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_status() != 14937) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_get_status() != 13199) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_set_pin() != 37007) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_set_pin() != 21222) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_unset_pin() != 59838) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_unset_pin() != 23144) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_validate_pin() != 27655) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_pinsettingsclient_validate_pin() != 22415) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_change_kdf() != 43896) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_change_kdf() != 59856) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_user_key_id_backfill() != 42991) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_user_key_id_backfill() != 35912) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_user_key_id_needs_backfill() != 59669) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_user_key_id_needs_backfill() != 12123) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_pin_settings() != 55321) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_pin_settings() != 13451) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_request_permission_to_migrate_to_v2() != 32658) {
+    if (uniffi_bitwarden_user_crypto_management_checksum_method_usercryptomanagementclient_request_permission_to_migrate_to_v2() != 3892) {
         return InitializationResult.apiChecksumMismatch
     }
 

@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -683,7 +705,7 @@ public func FfiConverterTypeAuthenticatorAssertionResponse_lift(_ buf: RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthenticatorAssertionResponse_lower(_ value: AuthenticatorAssertionResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthenticatorAssertionResponse_lower(_ value: AuthenticatorAssertionResponse) -> RustBuffer {
     return FfiConverterTypeAuthenticatorAssertionResponse.lower(value)
 }
 
@@ -753,7 +775,7 @@ public func FfiConverterTypeAuthenticatorAttestationResponse_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthenticatorAttestationResponse_lower(_ value: AuthenticatorAttestationResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthenticatorAttestationResponse_lower(_ value: AuthenticatorAttestationResponse) -> RustBuffer {
     return FfiConverterTypeAuthenticatorAttestationResponse.lower(value)
 }
 
@@ -807,7 +829,7 @@ public func FfiConverterTypeCheckUserOptions_lift(_ buf: RustBuffer) throws -> C
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCheckUserOptions_lower(_ value: CheckUserOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeCheckUserOptions_lower(_ value: CheckUserOptions) -> RustBuffer {
     return FfiConverterTypeCheckUserOptions.lower(value)
 }
 
@@ -857,7 +879,7 @@ public func FfiConverterTypeClientExtensionResults_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientExtensionResults_lower(_ value: ClientExtensionResults) -> RustBuffer {
+@Sendable public func FfiConverterTypeClientExtensionResults_lower(_ value: ClientExtensionResults) -> RustBuffer {
     return FfiConverterTypeClientExtensionResults.lower(value)
 }
 
@@ -907,7 +929,7 @@ public func FfiConverterTypeCredPropsResult_lift(_ buf: RustBuffer) throws -> Cr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCredPropsResult_lower(_ value: CredPropsResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeCredPropsResult_lower(_ value: CredPropsResult) -> RustBuffer {
     return FfiConverterTypeCredPropsResult.lower(value)
 }
 
@@ -1019,7 +1041,7 @@ public func FfiConverterTypeDeviceAuthKeyGetAssertionResult_lift(_ buf: RustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyGetAssertionResult_lower(_ value: DeviceAuthKeyGetAssertionResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceAuthKeyGetAssertionResult_lower(_ value: DeviceAuthKeyGetAssertionResult) -> RustBuffer {
     return FfiConverterTypeDeviceAuthKeyGetAssertionResult.lower(value)
 }
 
@@ -1158,7 +1180,7 @@ public func FfiConverterTypeDeviceAuthKeyMetadata_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyMetadata_lower(_ value: DeviceAuthKeyMetadata) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceAuthKeyMetadata_lower(_ value: DeviceAuthKeyMetadata) -> RustBuffer {
     return FfiConverterTypeDeviceAuthKeyMetadata.lower(value)
 }
 
@@ -1269,7 +1291,7 @@ public func FfiConverterTypeDeviceAuthKeyRecord_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyRecord_lower(_ value: DeviceAuthKeyRecord) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceAuthKeyRecord_lower(_ value: DeviceAuthKeyRecord) -> RustBuffer {
     return FfiConverterTypeDeviceAuthKeyRecord.lower(value)
 }
 
@@ -1349,7 +1371,7 @@ public func FfiConverterTypeFido2CredentialAutofillView_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFido2CredentialAutofillView_lower(_ value: Fido2CredentialAutofillView) -> RustBuffer {
+@Sendable public func FfiConverterTypeFido2CredentialAutofillView_lower(_ value: Fido2CredentialAutofillView) -> RustBuffer {
     return FfiConverterTypeFido2CredentialAutofillView.lower(value)
 }
 
@@ -1408,7 +1430,7 @@ public func FfiConverterTypeGetAssertionExtensionsInput_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionExtensionsInput_lower(_ value: GetAssertionExtensionsInput) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionExtensionsInput_lower(_ value: GetAssertionExtensionsInput) -> RustBuffer {
     return FfiConverterTypeGetAssertionExtensionsInput.lower(value)
 }
 
@@ -1467,7 +1489,7 @@ public func FfiConverterTypeGetAssertionExtensionsOutput_lift(_ buf: RustBuffer)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionExtensionsOutput_lower(_ value: GetAssertionExtensionsOutput) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionExtensionsOutput_lower(_ value: GetAssertionExtensionsOutput) -> RustBuffer {
     return FfiConverterTypeGetAssertionExtensionsOutput.lower(value)
 }
 
@@ -1546,7 +1568,7 @@ public func FfiConverterTypeGetAssertionPrfInput_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionPrfInput_lower(_ value: GetAssertionPrfInput) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionPrfInput_lower(_ value: GetAssertionPrfInput) -> RustBuffer {
     return FfiConverterTypeGetAssertionPrfInput.lower(value)
 }
 
@@ -1605,7 +1627,7 @@ public func FfiConverterTypeGetAssertionPrfOutput_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionPrfOutput_lower(_ value: GetAssertionPrfOutput) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionPrfOutput_lower(_ value: GetAssertionPrfOutput) -> RustBuffer {
     return FfiConverterTypeGetAssertionPrfOutput.lower(value)
 }
 
@@ -1705,7 +1727,7 @@ public func FfiConverterTypeGetAssertionRequest_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionRequest_lower(_ value: GetAssertionRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionRequest_lower(_ value: GetAssertionRequest) -> RustBuffer {
     return FfiConverterTypeGetAssertionRequest.lower(value)
 }
 
@@ -1824,7 +1846,7 @@ public func FfiConverterTypeGetAssertionResult_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionResult_lower(_ value: GetAssertionResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionResult_lower(_ value: GetAssertionResult) -> RustBuffer {
     return FfiConverterTypeGetAssertionResult.lower(value)
 }
 
@@ -1883,7 +1905,7 @@ public func FfiConverterTypeMakeCredentialExtensionsInput_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialExtensionsInput_lower(_ value: MakeCredentialExtensionsInput) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialExtensionsInput_lower(_ value: MakeCredentialExtensionsInput) -> RustBuffer {
     return FfiConverterTypeMakeCredentialExtensionsInput.lower(value)
 }
 
@@ -1942,7 +1964,7 @@ public func FfiConverterTypeMakeCredentialExtensionsOutput_lift(_ buf: RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialExtensionsOutput_lower(_ value: MakeCredentialExtensionsOutput) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialExtensionsOutput_lower(_ value: MakeCredentialExtensionsOutput) -> RustBuffer {
     return FfiConverterTypeMakeCredentialExtensionsOutput.lower(value)
 }
 
@@ -2001,7 +2023,7 @@ public func FfiConverterTypeMakeCredentialPrfInput_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialPrfInput_lower(_ value: MakeCredentialPrfInput) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialPrfInput_lower(_ value: MakeCredentialPrfInput) -> RustBuffer {
     return FfiConverterTypeMakeCredentialPrfInput.lower(value)
 }
 
@@ -2070,7 +2092,7 @@ public func FfiConverterTypeMakeCredentialPrfOutput_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialPrfOutput_lower(_ value: MakeCredentialPrfOutput) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialPrfOutput_lower(_ value: MakeCredentialPrfOutput) -> RustBuffer {
     return FfiConverterTypeMakeCredentialPrfOutput.lower(value)
 }
 
@@ -2154,7 +2176,7 @@ public func FfiConverterTypeMakeCredentialRequest_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialRequest_lower(_ value: MakeCredentialRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialRequest_lower(_ value: MakeCredentialRequest) -> RustBuffer {
     return FfiConverterTypeMakeCredentialRequest.lower(value)
 }
 
@@ -2271,7 +2293,7 @@ public func FfiConverterTypeMakeCredentialResult_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialResult_lower(_ value: MakeCredentialResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialResult_lower(_ value: MakeCredentialResult) -> RustBuffer {
     return FfiConverterTypeMakeCredentialResult.lower(value)
 }
 
@@ -2325,7 +2347,7 @@ public func FfiConverterTypeOptions_lift(_ buf: RustBuffer) throws -> Options {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOptions_lower(_ value: Options) -> RustBuffer {
+@Sendable public func FfiConverterTypeOptions_lower(_ value: Options) -> RustBuffer {
     return FfiConverterTypeOptions.lower(value)
 }
 
@@ -2394,7 +2416,7 @@ public func FfiConverterTypePrfInputValues_lift(_ buf: RustBuffer) throws -> Prf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePrfInputValues_lower(_ value: PrfInputValues) -> RustBuffer {
+@Sendable public func FfiConverterTypePrfInputValues_lower(_ value: PrfInputValues) -> RustBuffer {
     return FfiConverterTypePrfInputValues.lower(value)
 }
 
@@ -2463,7 +2485,7 @@ public func FfiConverterTypePrfOutputValues_lift(_ buf: RustBuffer) throws -> Pr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePrfOutputValues_lower(_ value: PrfOutputValues) -> RustBuffer {
+@Sendable public func FfiConverterTypePrfOutputValues_lower(_ value: PrfOutputValues) -> RustBuffer {
     return FfiConverterTypePrfOutputValues.lower(value)
 }
 
@@ -2537,7 +2559,7 @@ public func FfiConverterTypePublicKeyCredentialAuthenticatorAssertionResponse_li
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialAuthenticatorAssertionResponse_lower(_ value: PublicKeyCredentialAuthenticatorAssertionResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialAuthenticatorAssertionResponse_lower(_ value: PublicKeyCredentialAuthenticatorAssertionResponse) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialAuthenticatorAssertionResponse.lower(value)
 }
 
@@ -2611,7 +2633,7 @@ public func FfiConverterTypePublicKeyCredentialAuthenticatorAttestationResponse_
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialAuthenticatorAttestationResponse_lower(_ value: PublicKeyCredentialAuthenticatorAttestationResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialAuthenticatorAttestationResponse_lower(_ value: PublicKeyCredentialAuthenticatorAttestationResponse) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialAuthenticatorAttestationResponse.lower(value)
 }
 
@@ -2669,7 +2691,7 @@ public func FfiConverterTypePublicKeyCredentialDescriptor_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialDescriptor_lower(_ value: PublicKeyCredentialDescriptor) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialDescriptor_lower(_ value: PublicKeyCredentialDescriptor) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialDescriptor.lower(value)
 }
 
@@ -2723,7 +2745,7 @@ public func FfiConverterTypePublicKeyCredentialParameters_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialParameters_lower(_ value: PublicKeyCredentialParameters) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialParameters_lower(_ value: PublicKeyCredentialParameters) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialParameters.lower(value)
 }
 
@@ -2777,7 +2799,7 @@ public func FfiConverterTypePublicKeyCredentialRpEntity_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialRpEntity_lower(_ value: PublicKeyCredentialRpEntity) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialRpEntity_lower(_ value: PublicKeyCredentialRpEntity) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialRpEntity.lower(value)
 }
 
@@ -2835,7 +2857,7 @@ public func FfiConverterTypePublicKeyCredentialUserEntity_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKeyCredentialUserEntity_lower(_ value: PublicKeyCredentialUserEntity) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKeyCredentialUserEntity_lower(_ value: PublicKeyCredentialUserEntity) -> RustBuffer {
     return FfiConverterTypePublicKeyCredentialUserEntity.lower(value)
 }
 
@@ -2889,7 +2911,7 @@ public func FfiConverterTypeSelectedCredential_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSelectedCredential_lower(_ value: SelectedCredential) -> RustBuffer {
+@Sendable public func FfiConverterTypeSelectedCredential_lower(_ value: SelectedCredential) -> RustBuffer {
     return FfiConverterTypeSelectedCredential.lower(value)
 }
 
@@ -2980,7 +3002,7 @@ public func FfiConverterTypeUnverifiedAssetLink_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUnverifiedAssetLink_lower(_ value: UnverifiedAssetLink) -> RustBuffer {
+@Sendable public func FfiConverterTypeUnverifiedAssetLink_lower(_ value: UnverifiedAssetLink) -> RustBuffer {
     return FfiConverterTypeUnverifiedAssetLink.lower(value)
 }
 
@@ -3051,7 +3073,7 @@ public func FfiConverterTypeClientData_lift(_ buf: RustBuffer) throws -> ClientD
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientData_lower(_ value: ClientData) -> RustBuffer {
+@Sendable public func FfiConverterTypeClientData_lower(_ value: ClientData) -> RustBuffer {
     return FfiConverterTypeClientData.lower(value)
 }
 
@@ -3151,7 +3173,7 @@ public func FfiConverterTypeCredentialsForAutofillError_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCredentialsForAutofillError_lower(_ value: CredentialsForAutofillError) -> RustBuffer {
+@Sendable public func FfiConverterTypeCredentialsForAutofillError_lower(_ value: CredentialsForAutofillError) -> RustBuffer {
     return FfiConverterTypeCredentialsForAutofillError.lower(value)
 }
 
@@ -3430,7 +3452,7 @@ public func FfiConverterTypeDeviceAuthKeyError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceAuthKeyError_lower(_ value: DeviceAuthKeyError) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceAuthKeyError_lower(_ value: DeviceAuthKeyError) -> RustBuffer {
     return FfiConverterTypeDeviceAuthKeyError.lower(value)
 }
 
@@ -3529,7 +3551,7 @@ public func FfiConverterTypeFido2ClientError_lift(_ buf: RustBuffer) throws -> F
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFido2ClientError_lower(_ value: Fido2ClientError) -> RustBuffer {
+@Sendable public func FfiConverterTypeFido2ClientError_lower(_ value: Fido2ClientError) -> RustBuffer {
     return FfiConverterTypeFido2ClientError.lower(value)
 }
 
@@ -3636,7 +3658,7 @@ public func FfiConverterTypeGetAssertionError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetAssertionError_lower(_ value: GetAssertionError) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetAssertionError_lower(_ value: GetAssertionError) -> RustBuffer {
     return FfiConverterTypeGetAssertionError.lower(value)
 }
 
@@ -3711,7 +3733,7 @@ public func FfiConverterTypeGetFido2AutofillCredentialsError_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetFido2AutofillCredentialsError_lower(_ value: GetFido2AutofillCredentialsError) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetFido2AutofillCredentialsError_lower(_ value: GetFido2AutofillCredentialsError) -> RustBuffer {
     return FfiConverterTypeGetFido2AutofillCredentialsError.lower(value)
 }
 
@@ -3810,7 +3832,7 @@ public func FfiConverterTypeMakeCredentialError_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeCredentialError_lower(_ value: MakeCredentialError) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeCredentialError_lower(_ value: MakeCredentialError) -> RustBuffer {
     return FfiConverterTypeMakeCredentialError.lower(value)
 }
 
@@ -3891,7 +3913,7 @@ public func FfiConverterTypeOrigin_lift(_ buf: RustBuffer) throws -> Origin {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrigin_lower(_ value: Origin) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrigin_lower(_ value: Origin) -> RustBuffer {
     return FfiConverterTypeOrigin.lower(value)
 }
 
@@ -3991,7 +4013,7 @@ public func FfiConverterTypeSilentlyDiscoverCredentialsError_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSilentlyDiscoverCredentialsError_lower(_ value: SilentlyDiscoverCredentialsError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSilentlyDiscoverCredentialsError_lower(_ value: SilentlyDiscoverCredentialsError) -> RustBuffer {
     return FfiConverterTypeSilentlyDiscoverCredentialsError.lower(value)
 }
 
@@ -4063,7 +4085,7 @@ public func FfiConverterTypeUV_lift(_ buf: RustBuffer) throws -> Uv {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUV_lower(_ value: Uv) -> RustBuffer {
+@Sendable public func FfiConverterTypeUV_lower(_ value: Uv) -> RustBuffer {
     return FfiConverterTypeUV.lower(value)
 }
 
@@ -4136,7 +4158,7 @@ public func FfiConverterTypeVerification_lift(_ buf: RustBuffer) throws -> Verif
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeVerification_lower(_ value: Verification) -> RustBuffer {
+@Sendable public func FfiConverterTypeVerification_lower(_ value: Verification) -> RustBuffer {
     return FfiConverterTypeVerification.lower(value)
 }
 
@@ -4635,7 +4657,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_fido_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

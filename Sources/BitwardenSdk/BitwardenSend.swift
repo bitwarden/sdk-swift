@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -723,7 +745,7 @@ public func FfiConverterTypeSendSyncHandlerClient_lift(_ handle: UInt64) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendSyncHandlerClient_lower(_ value: SendSyncHandlerClient) -> UInt64 {
+@Sendable public func FfiConverterTypeSendSyncHandlerClient_lower(_ value: SendSyncHandlerClient) -> UInt64 {
     return FfiConverterTypeSendSyncHandlerClient.lower(value)
 }
 
@@ -859,7 +881,7 @@ public func FfiConverterTypeSend_lift(_ buf: RustBuffer) throws -> Send {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSend_lower(_ value: Send) -> RustBuffer {
+@Sendable public func FfiConverterTypeSend_lower(_ value: Send) -> RustBuffer {
     return FfiConverterTypeSend.lower(value)
 }
 
@@ -948,7 +970,7 @@ public func FfiConverterTypeSendFile_lift(_ buf: RustBuffer) throws -> SendFile 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendFile_lower(_ value: SendFile) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendFile_lower(_ value: SendFile) -> RustBuffer {
     return FfiConverterTypeSendFile.lower(value)
 }
 
@@ -1037,7 +1059,7 @@ public func FfiConverterTypeSendFileView_lift(_ buf: RustBuffer) throws -> SendF
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendFileView_lower(_ value: SendFileView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendFileView_lower(_ value: SendFileView) -> RustBuffer {
     return FfiConverterTypeSendFileView.lower(value)
 }
 
@@ -1112,7 +1134,7 @@ public func FfiConverterTypeSendItem_lift(_ buf: RustBuffer) throws -> SendItem 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendItem_lower(_ value: SendItem) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendItem_lower(_ value: SendItem) -> RustBuffer {
     return FfiConverterTypeSendItem.lower(value)
 }
 
@@ -1221,7 +1243,7 @@ public func FfiConverterTypeSendItemMetadata_lift(_ buf: RustBuffer) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendItemMetadata_lower(_ value: SendItemMetadata) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendItemMetadata_lower(_ value: SendItemMetadata) -> RustBuffer {
     return FfiConverterTypeSendItemMetadata.lower(value)
 }
 
@@ -1330,7 +1352,7 @@ public func FfiConverterTypeSendItemMetadataView_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendItemMetadataView_lower(_ value: SendItemMetadataView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendItemMetadataView_lower(_ value: SendItemMetadataView) -> RustBuffer {
     return FfiConverterTypeSendItemMetadataView.lower(value)
 }
 
@@ -1401,7 +1423,7 @@ public func FfiConverterTypeSendItemView_lift(_ buf: RustBuffer) throws -> SendI
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendItemView_lower(_ value: SendItemView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendItemView_lower(_ value: SendItemView) -> RustBuffer {
     return FfiConverterTypeSendItemView.lower(value)
 }
 
@@ -1483,7 +1505,7 @@ public func FfiConverterTypeSendListView_lift(_ buf: RustBuffer) throws -> SendL
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendListView_lower(_ value: SendListView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendListView_lower(_ value: SendListView) -> RustBuffer {
     return FfiConverterTypeSendListView.lower(value)
 }
 
@@ -1540,7 +1562,7 @@ public func FfiConverterTypeSendText_lift(_ buf: RustBuffer) throws -> SendText 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendText_lower(_ value: SendText) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendText_lower(_ value: SendText) -> RustBuffer {
     return FfiConverterTypeSendText.lower(value)
 }
 
@@ -1609,7 +1631,7 @@ public func FfiConverterTypeSendTextView_lift(_ buf: RustBuffer) throws -> SendT
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendTextView_lower(_ value: SendTextView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendTextView_lower(_ value: SendTextView) -> RustBuffer {
     return FfiConverterTypeSendTextView.lower(value)
 }
 
@@ -1771,7 +1793,7 @@ public func FfiConverterTypeSendView_lift(_ buf: RustBuffer) throws -> SendView 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendView_lower(_ value: SendView) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendView_lower(_ value: SendView) -> RustBuffer {
     return FfiConverterTypeSendView.lower(value)
 }
 
@@ -1876,7 +1898,7 @@ public func FfiConverterTypeAccessSendError_lift(_ buf: RustBuffer) throws -> Ac
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAccessSendError_lower(_ value: AccessSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeAccessSendError_lower(_ value: AccessSendError) -> RustBuffer {
     return FfiConverterTypeAccessSendError.lower(value)
 }
 
@@ -1956,7 +1978,7 @@ public func FfiConverterTypeAuthEdit_lift(_ buf: RustBuffer) throws -> AuthEdit 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthEdit_lower(_ value: AuthEdit) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthEdit_lower(_ value: AuthEdit) -> RustBuffer {
     return FfiConverterTypeAuthEdit.lower(value)
 }
 
@@ -2041,7 +2063,7 @@ public func FfiConverterTypeAuthType_lift(_ buf: RustBuffer) throws -> AuthType 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthType_lower(_ value: AuthType) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthType_lower(_ value: AuthType) -> RustBuffer {
     return FfiConverterTypeAuthType.lower(value)
 }
 
@@ -2175,7 +2197,7 @@ public func FfiConverterTypeCreateFileSendError_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCreateFileSendError_lower(_ value: CreateFileSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeCreateFileSendError_lower(_ value: CreateFileSendError) -> RustBuffer {
     return FfiConverterTypeCreateFileSendError.lower(value)
 }
 
@@ -2290,7 +2312,7 @@ public func FfiConverterTypeCreateSendError_lift(_ buf: RustBuffer) throws -> Cr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCreateSendError_lower(_ value: CreateSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeCreateSendError_lower(_ value: CreateSendError) -> RustBuffer {
     return FfiConverterTypeCreateSendError.lower(value)
 }
 
@@ -2381,7 +2403,7 @@ public func FfiConverterTypeDeleteSendError_lift(_ buf: RustBuffer) throws -> De
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeleteSendError_lower(_ value: DeleteSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeleteSendError_lower(_ value: DeleteSendError) -> RustBuffer {
     return FfiConverterTypeDeleteSendError.lower(value)
 }
 
@@ -2520,7 +2542,7 @@ public func FfiConverterTypeEditSendError_lift(_ buf: RustBuffer) throws -> Edit
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEditSendError_lower(_ value: EditSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeEditSendError_lower(_ value: EditSendError) -> RustBuffer {
     return FfiConverterTypeEditSendError.lower(value)
 }
 
@@ -2619,7 +2641,7 @@ public func FfiConverterTypeFetchSendError_lift(_ buf: RustBuffer) throws -> Fet
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFetchSendError_lower(_ value: FetchSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeFetchSendError_lower(_ value: FetchSendError) -> RustBuffer {
     return FfiConverterTypeFetchSendError.lower(value)
 }
 
@@ -2693,7 +2715,7 @@ public func FfiConverterTypeFileUploadType_lift(_ buf: RustBuffer) throws -> Fil
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFileUploadType_lower(_ value: FileUploadType) -> RustBuffer {
+@Sendable public func FfiConverterTypeFileUploadType_lower(_ value: FileUploadType) -> RustBuffer {
     return FfiConverterTypeFileUploadType.lower(value)
 }
 
@@ -2787,7 +2809,7 @@ public func FfiConverterTypeGetFileDownloadDataError_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetFileDownloadDataError_lower(_ value: GetFileDownloadDataError) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetFileDownloadDataError_lower(_ value: GetFileDownloadDataError) -> RustBuffer {
     return FfiConverterTypeGetFileDownloadDataError.lower(value)
 }
 
@@ -2886,7 +2908,7 @@ public func FfiConverterTypeGetSendError_lift(_ buf: RustBuffer) throws -> GetSe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGetSendError_lower(_ value: GetSendError) -> RustBuffer {
+@Sendable public func FfiConverterTypeGetSendError_lower(_ value: GetSendError) -> RustBuffer {
     return FfiConverterTypeGetSendError.lower(value)
 }
 
@@ -2993,7 +3015,7 @@ public func FfiConverterTypeRemoveSendPasswordError_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRemoveSendPasswordError_lower(_ value: RemoveSendPasswordError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRemoveSendPasswordError_lower(_ value: RemoveSendPasswordError) -> RustBuffer {
     return FfiConverterTypeRemoveSendPasswordError.lower(value)
 }
 
@@ -3082,7 +3104,7 @@ public func FfiConverterTypeRenewFileUploadUrlError_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRenewFileUploadUrlError_lower(_ value: RenewFileUploadUrlError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRenewFileUploadUrlError_lower(_ value: RenewFileUploadUrlError) -> RustBuffer {
     return FfiConverterTypeRenewFileUploadUrlError.lower(value)
 }
 
@@ -3176,7 +3198,7 @@ public func FfiConverterTypeSendAccessDecryptError_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessDecryptError_lower(_ value: SendAccessDecryptError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessDecryptError_lower(_ value: SendAccessDecryptError) -> RustBuffer {
     return FfiConverterTypeSendAccessDecryptError.lower(value)
 }
 
@@ -3269,7 +3291,7 @@ public func FfiConverterTypeSendAccessKeyError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessKeyError_lower(_ value: SendAccessKeyError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessKeyError_lower(_ value: SendAccessKeyError) -> RustBuffer {
     return FfiConverterTypeSendAccessKeyError.lower(value)
 }
 
@@ -3387,7 +3409,7 @@ public func FfiConverterTypeSendAuthType_lift(_ buf: RustBuffer) throws -> SendA
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAuthType_lower(_ value: SendAuthType) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAuthType_lower(_ value: SendAuthType) -> RustBuffer {
     return FfiConverterTypeSendAuthType.lower(value)
 }
 
@@ -3466,7 +3488,7 @@ public func FfiConverterTypeSendDecryptError_lift(_ buf: RustBuffer) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendDecryptError_lower(_ value: SendDecryptError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendDecryptError_lower(_ value: SendDecryptError) -> RustBuffer {
     return FfiConverterTypeSendDecryptError.lower(value)
 }
 
@@ -3552,7 +3574,7 @@ public func FfiConverterTypeSendDecryptFileError_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendDecryptFileError_lower(_ value: SendDecryptFileError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendDecryptFileError_lower(_ value: SendDecryptFileError) -> RustBuffer {
     return FfiConverterTypeSendDecryptFileError.lower(value)
 }
 
@@ -3630,7 +3652,7 @@ public func FfiConverterTypeSendEncryptError_lift(_ buf: RustBuffer) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendEncryptError_lower(_ value: SendEncryptError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendEncryptError_lower(_ value: SendEncryptError) -> RustBuffer {
     return FfiConverterTypeSendEncryptError.lower(value)
 }
 
@@ -3716,7 +3738,7 @@ public func FfiConverterTypeSendEncryptFileError_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendEncryptFileError_lower(_ value: SendEncryptFileError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendEncryptFileError_lower(_ value: SendEncryptFileError) -> RustBuffer {
     return FfiConverterTypeSendEncryptFileError.lower(value)
 }
 
@@ -3780,7 +3802,7 @@ public func FfiConverterTypeSendEncryptionType_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendEncryptionType_lower(_ value: SendEncryptionType) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendEncryptionType_lower(_ value: SendEncryptionType) -> RustBuffer {
     return FfiConverterTypeSendEncryptionType.lower(value)
 }
 
@@ -3859,7 +3881,7 @@ public func FfiConverterTypeSendSyncError_lift(_ buf: RustBuffer) throws -> Send
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendSyncError_lower(_ value: SendSyncError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendSyncError_lower(_ value: SendSyncError) -> RustBuffer {
     return FfiConverterTypeSendSyncError.lower(value)
 }
 
@@ -3943,7 +3965,7 @@ public func FfiConverterTypeSendType_lift(_ buf: RustBuffer) throws -> SendType 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendType_lower(_ value: SendType) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendType_lower(_ value: SendType) -> RustBuffer {
     return FfiConverterTypeSendType.lower(value)
 }
 
@@ -4044,7 +4066,7 @@ public func FfiConverterTypeUploadSendFileError_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUploadSendFileError_lower(_ value: UploadSendFileError) -> RustBuffer {
+@Sendable public func FfiConverterTypeUploadSendFileError_lower(_ value: UploadSendFileError) -> RustBuffer {
     return FfiConverterTypeUploadSendFileError.lower(value)
 }
 
@@ -4470,7 +4492,7 @@ public func FfiConverterTypeSendId_lift(_ value: RustBuffer) throws -> SendId {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendId_lower(_ value: SendId) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendId_lower(_ value: SendId) -> RustBuffer {
     return FfiConverterTypeSendId.lower(value)
 }
 
@@ -4532,13 +4554,13 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_send_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_send_checksum_method_sendsynchandlerclient_on_sync() != 54989) {
+    if (uniffi_bitwarden_send_checksum_method_sendsynchandlerclient_on_sync() != 1850) {
         return InitializationResult.apiChecksumMismatch
     }
 

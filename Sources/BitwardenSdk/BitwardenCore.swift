@@ -48,6 +48,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -86,6 +93,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -755,7 +777,8 @@ fileprivate struct UniffiCallbackInterfaceClientManagedTokens {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> String? = {
                 () async throws -> String? in
                 guard let uniffiObj = try? FfiConverterTypeClientManagedTokens.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -764,7 +787,7 @@ fileprivate struct UniffiCallbackInterfaceClientManagedTokens {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: String?) in
+            let uniffiHandleSuccess: @Sendable (String?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -773,7 +796,7 @@ fileprivate struct UniffiCallbackInterfaceClientManagedTokens {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -859,7 +882,7 @@ public func FfiConverterTypeClientManagedTokens_lift(_ handle: UInt64) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientManagedTokens_lower(_ value: ClientManagedTokens) -> UInt64 {
+@Sendable public func FfiConverterTypeClientManagedTokens_lower(_ value: ClientManagedTokens) -> UInt64 {
     return FfiConverterTypeClientManagedTokens.lower(value)
 }
 
@@ -990,7 +1013,7 @@ public func FfiConverterTypeStateBridgeClient_lift(_ handle: UInt64) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStateBridgeClient_lower(_ value: StateBridgeClient) -> UInt64 {
+@Sendable public func FfiConverterTypeStateBridgeClient_lower(_ value: StateBridgeClient) -> UInt64 {
     return FfiConverterTypeStateBridgeClient.lower(value)
 }
 
@@ -2004,7 +2027,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2014,7 +2039,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2022,7 +2047,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2043,7 +2068,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> SymmetricCryptoKey? = {
                 () async throws -> SymmetricCryptoKey? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2052,7 +2078,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: SymmetricCryptoKey?) in
+            let uniffiHandleSuccess: @Sendable (SymmetricCryptoKey?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2061,7 +2087,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2083,7 +2109,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2092,7 +2119,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2100,7 +2127,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2122,7 +2149,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2132,7 +2161,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2140,7 +2169,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2161,7 +2190,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> KeyId? = {
                 () async throws -> KeyId? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2170,7 +2200,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: KeyId?) in
+            let uniffiHandleSuccess: @Sendable (KeyId?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2179,7 +2209,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2201,7 +2231,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2210,7 +2241,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2218,7 +2249,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2240,7 +2271,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2250,7 +2283,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2258,7 +2291,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2279,7 +2312,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> PasswordProtectedKeyEnvelope? = {
                 () async throws -> PasswordProtectedKeyEnvelope? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2288,7 +2322,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: PasswordProtectedKeyEnvelope?) in
+            let uniffiHandleSuccess: @Sendable (PasswordProtectedKeyEnvelope?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2297,7 +2331,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2319,7 +2353,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2328,7 +2363,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2336,7 +2371,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2358,7 +2393,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2368,7 +2405,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2376,7 +2413,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2397,7 +2434,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> PasswordProtectedKeyEnvelope? = {
                 () async throws -> PasswordProtectedKeyEnvelope? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2406,7 +2444,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: PasswordProtectedKeyEnvelope?) in
+            let uniffiHandleSuccess: @Sendable (PasswordProtectedKeyEnvelope?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2415,7 +2453,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2437,7 +2475,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2446,7 +2485,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2454,7 +2493,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2476,7 +2515,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2486,7 +2527,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2494,7 +2535,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2515,7 +2556,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> EncString? = {
                 () async throws -> EncString? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2524,7 +2566,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: EncString?) in
+            let uniffiHandleSuccess: @Sendable (EncString?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2533,7 +2575,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2555,7 +2597,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2564,7 +2607,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2572,7 +2615,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2594,7 +2637,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2604,7 +2648,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2612,7 +2656,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2633,7 +2677,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> UInt32? = {
                 () async throws -> UInt32? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2642,7 +2687,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: UInt32?) in
+            let uniffiHandleSuccess: @Sendable (UInt32?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2651,7 +2696,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2673,7 +2718,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2682,7 +2728,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2690,7 +2736,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2712,7 +2758,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2722,7 +2770,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2730,7 +2778,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2751,7 +2799,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> V2UpgradeToken? = {
                 () async throws -> V2UpgradeToken? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2760,7 +2809,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: V2UpgradeToken?) in
+            let uniffiHandleSuccess: @Sendable (V2UpgradeToken?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2769,7 +2818,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2791,7 +2840,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2800,7 +2850,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2808,7 +2858,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2830,7 +2880,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2840,7 +2892,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2848,7 +2900,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2869,7 +2921,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> WrappedAccountCryptographicState? = {
                 () async throws -> WrappedAccountCryptographicState? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2878,7 +2931,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: WrappedAccountCryptographicState?) in
+            let uniffiHandleSuccess: @Sendable (WrappedAccountCryptographicState?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2887,7 +2940,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -2909,7 +2962,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2918,7 +2972,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2926,7 +2980,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2948,7 +3002,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2958,7 +3014,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2966,7 +3022,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -2987,7 +3043,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> MasterPasswordUnlockData? = {
                 () async throws -> MasterPasswordUnlockData? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -2996,7 +3053,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: MasterPasswordUnlockData?) in
+            let uniffiHandleSuccess: @Sendable (MasterPasswordUnlockData?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3005,7 +3062,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3027,7 +3084,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3036,7 +3094,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3044,7 +3102,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3066,7 +3124,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3076,7 +3136,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3084,7 +3144,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3105,7 +3165,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> WebAuthnPrfUnlockData? = {
                 () async throws -> WebAuthnPrfUnlockData? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3114,7 +3175,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: WebAuthnPrfUnlockData?) in
+            let uniffiHandleSuccess: @Sendable (WebAuthnPrfUnlockData?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3123,7 +3184,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3145,7 +3206,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3154,7 +3216,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3162,7 +3224,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3184,7 +3246,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3194,7 +3258,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3202,7 +3266,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3223,7 +3287,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> Kdf? = {
                 () async throws -> Kdf? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3232,7 +3297,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: Kdf?) in
+            let uniffiHandleSuccess: @Sendable (Kdf?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3241,7 +3306,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3263,7 +3328,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3272,7 +3338,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3280,7 +3346,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3302,7 +3368,9 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let value = value
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3312,7 +3380,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3320,7 +3388,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3341,7 +3409,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> V2EncryptedMigrationsGracePeriodStart? = {
                 () async throws -> V2EncryptedMigrationsGracePeriodStart? in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3350,7 +3419,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: V2EncryptedMigrationsGracePeriodStart?) in
+            let uniffiHandleSuccess: @Sendable (V2EncryptedMigrationsGracePeriodStart?) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3359,7 +3428,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultRustBuffer(
@@ -3381,7 +3450,8 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
             uniffiCallbackData: UInt64,
             uniffiOutDroppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
         ) in
-            let makeCall = {
+
+            let makeCall: @Sendable () async throws -> () = {
                 () async throws -> () in
                 guard let uniffiObj = try? FfiConverterTypeStateBridgeForeignImpl.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -3390,7 +3460,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                 )
             }
 
-            let uniffiHandleSuccess = { (returnValue: ()) in
+            let uniffiHandleSuccess: @Sendable (()) -> () = { (returnValue) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3398,7 +3468,7 @@ fileprivate struct UniffiCallbackInterfaceStateBridgeForeignImpl {
                     )
                 )
             }
-            let uniffiHandleError = { (statusCode, errorBuf) in
+            let uniffiHandleError: @Sendable (Int8, RustBuffer) -> () = { (statusCode, errorBuf) in
                 uniffiFutureCallback(
                     uniffiCallbackData,
                     UniffiForeignFutureResultVoid(
@@ -3483,7 +3553,7 @@ public func FfiConverterTypeStateBridgeForeignImpl_lift(_ handle: UInt64) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStateBridgeForeignImpl_lower(_ value: StateBridgeForeignImpl) -> UInt64 {
+@Sendable public func FfiConverterTypeStateBridgeForeignImpl_lower(_ value: StateBridgeForeignImpl) -> UInt64 {
     return FfiConverterTypeStateBridgeForeignImpl.lower(value)
 }
 
@@ -3576,7 +3646,7 @@ public func FfiConverterTypeAuthRequestResponse_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthRequestResponse_lower(_ value: AuthRequestResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthRequestResponse_lower(_ value: AuthRequestResponse) -> RustBuffer {
     return FfiConverterTypeAuthRequestResponse.lower(value)
 }
 
@@ -3722,7 +3792,7 @@ public func FfiConverterTypeClientSettings_lift(_ buf: RustBuffer) throws -> Cli
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeClientSettings_lower(_ value: ClientSettings) -> RustBuffer {
+@Sendable public func FfiConverterTypeClientSettings_lower(_ value: ClientSettings) -> RustBuffer {
     return FfiConverterTypeClientSettings.lower(value)
 }
 
@@ -3811,7 +3881,7 @@ public func FfiConverterTypeDeriveKeyConnectorRequest_lift(_ buf: RustBuffer) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeriveKeyConnectorRequest_lower(_ value: DeriveKeyConnectorRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeriveKeyConnectorRequest_lower(_ value: DeriveKeyConnectorRequest) -> RustBuffer {
     return FfiConverterTypeDeriveKeyConnectorRequest.lower(value)
 }
 
@@ -3880,7 +3950,7 @@ public func FfiConverterTypeDerivePinKeyResponse_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDerivePinKeyResponse_lower(_ value: DerivePinKeyResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeDerivePinKeyResponse_lower(_ value: DerivePinKeyResponse) -> RustBuffer {
     return FfiConverterTypeDerivePinKeyResponse.lower(value)
 }
 
@@ -3949,7 +4019,7 @@ public func FfiConverterTypeEnrollPinResponse_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEnrollPinResponse_lower(_ value: EnrollPinResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeEnrollPinResponse_lower(_ value: EnrollPinResponse) -> RustBuffer {
     return FfiConverterTypeEnrollPinResponse.lower(value)
 }
 
@@ -4018,7 +4088,7 @@ public func FfiConverterTypeFingerprintRequest_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFingerprintRequest_lower(_ value: FingerprintRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeFingerprintRequest_lower(_ value: FingerprintRequest) -> RustBuffer {
     return FfiConverterTypeFingerprintRequest.lower(value)
 }
 
@@ -4077,7 +4147,7 @@ public func FfiConverterTypeInitOrgCryptoRequest_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeInitOrgCryptoRequest_lower(_ value: InitOrgCryptoRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeInitOrgCryptoRequest_lower(_ value: InitOrgCryptoRequest) -> RustBuffer {
     return FfiConverterTypeInitOrgCryptoRequest.lower(value)
 }
 
@@ -4188,7 +4258,7 @@ public func FfiConverterTypeInitUserCryptoRequest_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeInitUserCryptoRequest_lower(_ value: InitUserCryptoRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeInitUserCryptoRequest_lower(_ value: InitUserCryptoRequest) -> RustBuffer {
     return FfiConverterTypeInitUserCryptoRequest.lower(value)
 }
 
@@ -4246,7 +4316,7 @@ public func FfiConverterTypeKeyConnectorResponse_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyConnectorResponse_lower(_ value: KeyConnectorResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyConnectorResponse_lower(_ value: KeyConnectorResponse) -> RustBuffer {
     return FfiConverterTypeKeyConnectorResponse.lower(value)
 }
 
@@ -4300,7 +4370,7 @@ public func FfiConverterTypeLocalUserDataKeyState_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLocalUserDataKeyState_lower(_ value: LocalUserDataKeyState) -> RustBuffer {
+@Sendable public func FfiConverterTypeLocalUserDataKeyState_lower(_ value: LocalUserDataKeyState) -> RustBuffer {
     return FfiConverterTypeLocalUserDataKeyState.lower(value)
 }
 
@@ -4361,7 +4431,7 @@ public func FfiConverterTypeMasterPasswordAuthenticationData_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMasterPasswordAuthenticationData_lower(_ value: MasterPasswordAuthenticationData) -> RustBuffer {
+@Sendable public func FfiConverterTypeMasterPasswordAuthenticationData_lower(_ value: MasterPasswordAuthenticationData) -> RustBuffer {
     return FfiConverterTypeMasterPasswordAuthenticationData.lower(value)
 }
 
@@ -4445,7 +4515,7 @@ public func FfiConverterTypeMasterPasswordPolicyOptions_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMasterPasswordPolicyOptions_lower(_ value: MasterPasswordPolicyOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeMasterPasswordPolicyOptions_lower(_ value: MasterPasswordPolicyOptions) -> RustBuffer {
     return FfiConverterTypeMasterPasswordPolicyOptions.lower(value)
 }
 
@@ -4536,7 +4606,7 @@ public func FfiConverterTypeMasterPasswordUnlockData_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMasterPasswordUnlockData_lower(_ value: MasterPasswordUnlockData) -> RustBuffer {
+@Sendable public func FfiConverterTypeMasterPasswordUnlockData_lower(_ value: MasterPasswordUnlockData) -> RustBuffer {
     return FfiConverterTypeMasterPasswordUnlockData.lower(value)
 }
 
@@ -4608,7 +4678,7 @@ public func FfiConverterTypeOrganizationSharedKey_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationSharedKey_lower(_ value: OrganizationSharedKey) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrganizationSharedKey_lower(_ value: OrganizationSharedKey) -> RustBuffer {
     return FfiConverterTypeOrganizationSharedKey.lower(value)
 }
 
@@ -4677,7 +4747,7 @@ public func FfiConverterTypeProxyCredentials_lift(_ buf: RustBuffer) throws -> P
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeProxyCredentials_lower(_ value: ProxyCredentials) -> RustBuffer {
+@Sendable public func FfiConverterTypeProxyCredentials_lower(_ value: ProxyCredentials) -> RustBuffer {
     return FfiConverterTypeProxyCredentials.lower(value)
 }
 
@@ -4758,7 +4828,7 @@ public func FfiConverterTypeProxySettings_lift(_ buf: RustBuffer) throws -> Prox
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeProxySettings_lower(_ value: ProxySettings) -> RustBuffer {
+@Sendable public func FfiConverterTypeProxySettings_lower(_ value: ProxySettings) -> RustBuffer {
     return FfiConverterTypeProxySettings.lower(value)
 }
 
@@ -4816,7 +4886,7 @@ public func FfiConverterTypeRegisterKeyResponse_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRegisterKeyResponse_lower(_ value: RegisterKeyResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeRegisterKeyResponse_lower(_ value: RegisterKeyResponse) -> RustBuffer {
     return FfiConverterTypeRegisterKeyResponse.lower(value)
 }
 
@@ -4878,7 +4948,7 @@ public func FfiConverterTypeRegisterTdeKeyResponse_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRegisterTdeKeyResponse_lower(_ value: RegisterTdeKeyResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeRegisterTdeKeyResponse_lower(_ value: RegisterTdeKeyResponse) -> RustBuffer {
     return FfiConverterTypeRegisterTdeKeyResponse.lower(value)
 }
 
@@ -4954,7 +5024,7 @@ public func FfiConverterTypeReinitUserCryptoRequest_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeReinitUserCryptoRequest_lower(_ value: ReinitUserCryptoRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeReinitUserCryptoRequest_lower(_ value: ReinitUserCryptoRequest) -> RustBuffer {
     return FfiConverterTypeReinitUserCryptoRequest.lower(value)
 }
 
@@ -5029,7 +5099,7 @@ public func FfiConverterTypeSecretVerificationRequest_lift(_ buf: RustBuffer) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSecretVerificationRequest_lower(_ value: SecretVerificationRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeSecretVerificationRequest_lower(_ value: SecretVerificationRequest) -> RustBuffer {
     return FfiConverterTypeSecretVerificationRequest.lower(value)
 }
 
@@ -5096,7 +5166,7 @@ public func FfiConverterTypeSecurityState_lift(_ buf: RustBuffer) throws -> Secu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSecurityState_lower(_ value: SecurityState) -> RustBuffer {
+@Sendable public func FfiConverterTypeSecurityState_lower(_ value: SecurityState) -> RustBuffer {
     return FfiConverterTypeSecurityState.lower(value)
 }
 
@@ -5186,7 +5256,7 @@ public func FfiConverterTypeTimeoutSettings_lift(_ buf: RustBuffer) throws -> Ti
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTimeoutSettings_lower(_ value: TimeoutSettings) -> RustBuffer {
+@Sendable public func FfiConverterTypeTimeoutSettings_lower(_ value: TimeoutSettings) -> RustBuffer {
     return FfiConverterTypeTimeoutSettings.lower(value)
 }
 
@@ -5257,7 +5327,7 @@ public func FfiConverterTypeTransportSettings_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTransportSettings_lower(_ value: TransportSettings) -> RustBuffer {
+@Sendable public func FfiConverterTypeTransportSettings_lower(_ value: TransportSettings) -> RustBuffer {
     return FfiConverterTypeTransportSettings.lower(value)
 }
 
@@ -5315,7 +5385,7 @@ public func FfiConverterTypeUniffiConverterDummyRecord_lift(_ buf: RustBuffer) t
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUniffiConverterDummyRecord_lower(_ value: UniffiConverterDummyRecord) -> RustBuffer {
+@Sendable public func FfiConverterTypeUniffiConverterDummyRecord_lower(_ value: UniffiConverterDummyRecord) -> RustBuffer {
     return FfiConverterTypeUniffiConverterDummyRecord.lower(value)
 }
 
@@ -5396,7 +5466,7 @@ public func FfiConverterTypeUpdateKdfResponse_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUpdateKdfResponse_lower(_ value: UpdateKdfResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeUpdateKdfResponse_lower(_ value: UpdateKdfResponse) -> RustBuffer {
     return FfiConverterTypeUpdateKdfResponse.lower(value)
 }
 
@@ -5465,7 +5535,7 @@ public func FfiConverterTypeUpdatePasswordResponse_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUpdatePasswordResponse_lower(_ value: UpdatePasswordResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeUpdatePasswordResponse_lower(_ value: UpdatePasswordResponse) -> RustBuffer {
     return FfiConverterTypeUpdatePasswordResponse.lower(value)
 }
 
@@ -5534,7 +5604,7 @@ public func FfiConverterTypeV2UpgradeToken_lift(_ buf: RustBuffer) throws -> V2U
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeV2UpgradeToken_lower(_ value: V2UpgradeToken) -> RustBuffer {
+@Sendable public func FfiConverterTypeV2UpgradeToken_lower(_ value: V2UpgradeToken) -> RustBuffer {
     return FfiConverterTypeV2UpgradeToken.lower(value)
 }
 
@@ -5593,7 +5663,7 @@ public func FfiConverterTypeWebAuthnPrfUnlockData_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWebAuthnPrfUnlockData_lower(_ value: WebAuthnPrfUnlockData) -> RustBuffer {
+@Sendable public func FfiConverterTypeWebAuthnPrfUnlockData_lower(_ value: WebAuthnPrfUnlockData) -> RustBuffer {
     return FfiConverterTypeWebAuthnPrfUnlockData.lower(value)
 }
 
@@ -5686,7 +5756,7 @@ public func FfiConverterTypeWebAuthnPrfUnlockOption_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWebAuthnPrfUnlockOption_lower(_ value: WebAuthnPrfUnlockOption) -> RustBuffer {
+@Sendable public func FfiConverterTypeWebAuthnPrfUnlockOption_lower(_ value: WebAuthnPrfUnlockOption) -> RustBuffer {
     return FfiConverterTypeWebAuthnPrfUnlockOption.lower(value)
 }
 
@@ -5813,7 +5883,7 @@ public func FfiConverterTypeAccountCryptographyInitializationError_lift(_ buf: R
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAccountCryptographyInitializationError_lower(_ value: AccountCryptographyInitializationError) -> RustBuffer {
+@Sendable public func FfiConverterTypeAccountCryptographyInitializationError_lower(_ value: AccountCryptographyInitializationError) -> RustBuffer {
     return FfiConverterTypeAccountCryptographyInitializationError.lower(value)
 }
 
@@ -5888,7 +5958,7 @@ public func FfiConverterTypeApproveAuthRequestError_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeApproveAuthRequestError_lower(_ value: ApproveAuthRequestError) -> RustBuffer {
+@Sendable public func FfiConverterTypeApproveAuthRequestError_lower(_ value: ApproveAuthRequestError) -> RustBuffer {
     return FfiConverterTypeApproveAuthRequestError.lower(value)
 }
 
@@ -5990,7 +6060,7 @@ public func FfiConverterTypeAuthValidateError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAuthValidateError_lower(_ value: AuthValidateError) -> RustBuffer {
+@Sendable public func FfiConverterTypeAuthValidateError_lower(_ value: AuthValidateError) -> RustBuffer {
     return FfiConverterTypeAuthValidateError.lower(value)
 }
 
@@ -6124,7 +6194,7 @@ public func FfiConverterTypeCryptoClientError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCryptoClientError_lower(_ value: CryptoClientError) -> RustBuffer {
+@Sendable public func FfiConverterTypeCryptoClientError_lower(_ value: CryptoClientError) -> RustBuffer {
     return FfiConverterTypeCryptoClientError.lower(value)
 }
 
@@ -6207,7 +6277,7 @@ public func FfiConverterTypeDeriveKeyConnectorError_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeriveKeyConnectorError_lower(_ value: DeriveKeyConnectorError) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeriveKeyConnectorError_lower(_ value: DeriveKeyConnectorError) -> RustBuffer {
     return FfiConverterTypeDeriveKeyConnectorError.lower(value)
 }
 
@@ -6447,7 +6517,7 @@ public func FfiConverterTypeDeviceType_lift(_ buf: RustBuffer) throws -> DeviceT
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDeviceType_lower(_ value: DeviceType) -> RustBuffer {
+@Sendable public func FfiConverterTypeDeviceType_lower(_ value: DeviceType) -> RustBuffer {
     return FfiConverterTypeDeviceType.lower(value)
 }
 
@@ -6637,7 +6707,7 @@ public func FfiConverterTypeEncryptionSettingsError_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEncryptionSettingsError_lower(_ value: EncryptionSettingsError) -> RustBuffer {
+@Sendable public func FfiConverterTypeEncryptionSettingsError_lower(_ value: EncryptionSettingsError) -> RustBuffer {
     return FfiConverterTypeEncryptionSettingsError.lower(value)
 }
 
@@ -6712,7 +6782,7 @@ public func FfiConverterTypeEnrollAdminPasswordResetError_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEnrollAdminPasswordResetError_lower(_ value: EnrollAdminPasswordResetError) -> RustBuffer {
+@Sendable public func FfiConverterTypeEnrollAdminPasswordResetError_lower(_ value: EnrollAdminPasswordResetError) -> RustBuffer {
     return FfiConverterTypeEnrollAdminPasswordResetError.lower(value)
 }
 
@@ -6790,7 +6860,7 @@ public func FfiConverterTypeFingerprintError_lift(_ buf: RustBuffer) throws -> F
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeFingerprintError_lower(_ value: FingerprintError) -> RustBuffer {
+@Sendable public func FfiConverterTypeFingerprintError_lower(_ value: FingerprintError) -> RustBuffer {
     return FfiConverterTypeFingerprintError.lower(value)
 }
 
@@ -7021,7 +7091,7 @@ public func FfiConverterTypeInitUserCryptoMethod_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeInitUserCryptoMethod_lower(_ value: InitUserCryptoMethod) -> RustBuffer {
+@Sendable public func FfiConverterTypeInitUserCryptoMethod_lower(_ value: InitUserCryptoMethod) -> RustBuffer {
     return FfiConverterTypeInitUserCryptoMethod.lower(value)
 }
 
@@ -7136,7 +7206,7 @@ public func FfiConverterTypeMakeKeysError_lift(_ buf: RustBuffer) throws -> Make
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMakeKeysError_lower(_ value: MakeKeysError) -> RustBuffer {
+@Sendable public func FfiConverterTypeMakeKeysError_lower(_ value: MakeKeysError) -> RustBuffer {
     return FfiConverterTypeMakeKeysError.lower(value)
 }
 
@@ -7283,7 +7353,7 @@ public func FfiConverterTypeMasterPasswordError_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMasterPasswordError_lower(_ value: MasterPasswordError) -> RustBuffer {
+@Sendable public func FfiConverterTypeMasterPasswordError_lower(_ value: MasterPasswordError) -> RustBuffer {
     return FfiConverterTypeMasterPasswordError.lower(value)
 }
 
@@ -7361,7 +7431,7 @@ public func FfiConverterTypePinLockType_lift(_ buf: RustBuffer) throws -> PinLoc
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePinLockType_lower(_ value: PinLockType) -> RustBuffer {
+@Sendable public func FfiConverterTypePinLockType_lower(_ value: PinLockType) -> RustBuffer {
     return FfiConverterTypePinLockType.lower(value)
 }
 
@@ -7447,7 +7517,7 @@ public func FfiConverterTypePinUnlockStatus_lift(_ buf: RustBuffer) throws -> Pi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePinUnlockStatus_lower(_ value: PinUnlockStatus) -> RustBuffer {
+@Sendable public func FfiConverterTypePinUnlockStatus_lower(_ value: PinUnlockStatus) -> RustBuffer {
     return FfiConverterTypePinUnlockStatus.lower(value)
 }
 
@@ -7590,7 +7660,7 @@ public func FfiConverterTypeReinitUserCryptoError_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeReinitUserCryptoError_lower(_ value: ReinitUserCryptoError) -> RustBuffer {
+@Sendable public func FfiConverterTypeReinitUserCryptoError_lower(_ value: ReinitUserCryptoError) -> RustBuffer {
     return FfiConverterTypeReinitUserCryptoError.lower(value)
 }
 
@@ -7682,7 +7752,7 @@ public func FfiConverterTypeRotateCryptographyStateError_lift(_ buf: RustBuffer)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRotateCryptographyStateError_lower(_ value: RotateCryptographyStateError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRotateCryptographyStateError_lower(_ value: RotateCryptographyStateError) -> RustBuffer {
     return FfiConverterTypeRotateCryptographyStateError.lower(value)
 }
 
@@ -7757,7 +7827,7 @@ public func FfiConverterTypeTrustDeviceError_lift(_ buf: RustBuffer) throws -> T
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTrustDeviceError_lower(_ value: TrustDeviceError) -> RustBuffer {
+@Sendable public func FfiConverterTypeTrustDeviceError_lower(_ value: TrustDeviceError) -> RustBuffer {
     return FfiConverterTypeTrustDeviceError.lower(value)
 }
 
@@ -7843,7 +7913,7 @@ public func FfiConverterTypeUserFingerprintError_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserFingerprintError_lower(_ value: UserFingerprintError) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserFingerprintError_lower(_ value: UserFingerprintError) -> RustBuffer {
     return FfiConverterTypeUserFingerprintError.lower(value)
 }
 
@@ -7991,7 +8061,7 @@ public func FfiConverterTypeValidateClientSettingsError_lift(_ buf: RustBuffer) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeValidateClientSettingsError_lower(_ value: ValidateClientSettingsError) -> RustBuffer {
+@Sendable public func FfiConverterTypeValidateClientSettingsError_lower(_ value: ValidateClientSettingsError) -> RustBuffer {
     return FfiConverterTypeValidateClientSettingsError.lower(value)
 }
 
@@ -8093,7 +8163,7 @@ public func FfiConverterTypeWrappedAccountCryptographicState_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWrappedAccountCryptographicState_lower(_ value: WrappedAccountCryptographicState) -> RustBuffer {
+@Sendable public func FfiConverterTypeWrappedAccountCryptographicState_lower(_ value: WrappedAccountCryptographicState) -> RustBuffer {
     return FfiConverterTypeWrappedAccountCryptographicState.lower(value)
 }
 
@@ -8689,7 +8759,7 @@ public func FfiConverterTypeDateTime_lift(_ value: RustBuffer) throws -> DateTim
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDateTime_lower(_ value: DateTime) -> RustBuffer {
+@Sendable public func FfiConverterTypeDateTime_lower(_ value: DateTime) -> RustBuffer {
     return FfiConverterTypeDateTime.lower(value)
 }
 
@@ -8738,7 +8808,7 @@ public func FfiConverterTypeNaiveDate_lift(_ value: RustBuffer) throws -> NaiveD
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNaiveDate_lower(_ value: NaiveDate) -> RustBuffer {
+@Sendable public func FfiConverterTypeNaiveDate_lower(_ value: NaiveDate) -> RustBuffer {
     return FfiConverterTypeNaiveDate.lower(value)
 }
 
@@ -8778,7 +8848,7 @@ public func FfiConverterTypeOrganizationId_lift(_ value: RustBuffer) throws -> O
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOrganizationId_lower(_ value: OrganizationId) -> RustBuffer {
+@Sendable public func FfiConverterTypeOrganizationId_lower(_ value: OrganizationId) -> RustBuffer {
     return FfiConverterTypeOrganizationId.lower(value)
 }
 
@@ -8818,7 +8888,7 @@ public func FfiConverterTypeSignedSecurityState_lift(_ value: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSignedSecurityState_lower(_ value: SignedSecurityState) -> RustBuffer {
+@Sendable public func FfiConverterTypeSignedSecurityState_lower(_ value: SignedSecurityState) -> RustBuffer {
     return FfiConverterTypeSignedSecurityState.lower(value)
 }
 
@@ -8858,7 +8928,7 @@ public func FfiConverterTypeUserId_lift(_ value: RustBuffer) throws -> UserId {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserId_lower(_ value: UserId) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserId_lower(_ value: UserId) -> RustBuffer {
     return FfiConverterTypeUserId.lower(value)
 }
 
@@ -8898,7 +8968,7 @@ public func FfiConverterTypeUuid_lift(_ value: RustBuffer) throws -> Uuid {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUuid_lower(_ value: Uuid) -> RustBuffer {
+@Sendable public func FfiConverterTypeUuid_lower(_ value: Uuid) -> RustBuffer {
     return FfiConverterTypeUuid.lower(value)
 }
 
@@ -8938,7 +9008,7 @@ public func FfiConverterTypeV2EncryptedMigrationsGracePeriodStart_lift(_ value: 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeV2EncryptedMigrationsGracePeriodStart_lower(_ value: V2EncryptedMigrationsGracePeriodStart) -> RustBuffer {
+@Sendable public func FfiConverterTypeV2EncryptedMigrationsGracePeriodStart_lower(_ value: V2EncryptedMigrationsGracePeriodStart) -> RustBuffer {
     return FfiConverterTypeV2EncryptedMigrationsGracePeriodStart.lower(value)
 }
 
@@ -8991,9 +9061,9 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
     }
 }
 private func uniffiTraitInterfaceCallAsync<T>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -9022,10 +9092,10 @@ private func uniffiTraitInterfaceCallAsync<T>(
 }
 
 private func uniffiTraitInterfaceCallAsyncWithError<T, E>(
-    makeCall: @escaping () async throws -> T,
-    handleSuccess: @escaping (T) -> (),
-    handleError: @escaping (Int8, RustBuffer) -> (),
-    lowerError: @escaping (E) -> RustBuffer,
+    makeCall: @escaping @Sendable () async throws -> T,
+    handleSuccess: @escaping @Sendable (T) -> (),
+    handleError: @escaping @Sendable (Int8, RustBuffer) -> (),
+    lowerError: @escaping @Sendable (E) -> RustBuffer,
     droppedCallback: UnsafeMutablePointer<UniffiForeignFutureDroppedCallbackStruct>
 ) {
     let task = Task {
@@ -9090,124 +9160,124 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_core_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_clientmanagedtokens_get_access_token() != 773) {
+    if (uniffi_bitwarden_core_checksum_method_clientmanagedtokens_get_access_token() != 22083) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeclient_register_bridge_impl() != 12117) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeclient_register_bridge_impl() != 10488) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_user_key() != 23197) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_user_key() != 64617) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_user_key() != 19508) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_user_key() != 18942) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_user_key() != 39934) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_user_key() != 62692) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_user_key_id() != 10192) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_user_key_id() != 9817) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_user_key_id() != 2994) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_user_key_id() != 43241) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_user_key_id() != 34811) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_user_key_id() != 40671) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_persistent_pin_envelope() != 57128) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_persistent_pin_envelope() != 28198) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_persistent_pin_envelope() != 49175) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_persistent_pin_envelope() != 44348) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_persistent_pin_envelope() != 6560) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_persistent_pin_envelope() != 57293) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_ephemeral_pin_envelope() != 27856) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_ephemeral_pin_envelope() != 49252) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_ephemeral_pin_envelope() != 39615) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_ephemeral_pin_envelope() != 14352) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_ephemeral_pin_envelope() != 17498) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_ephemeral_pin_envelope() != 63063) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_encrypted_pin() != 17509) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_encrypted_pin() != 26507) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_encrypted_pin() != 19563) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_encrypted_pin() != 21862) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_encrypted_pin() != 10055) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_encrypted_pin() != 49807) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_pin_length() != 46363) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_pin_length() != 15644) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_pin_length() != 21267) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_pin_length() != 1999) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_pin_length() != 2074) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_pin_length() != 48383) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_v2_upgrade_token() != 20011) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_v2_upgrade_token() != 12607) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_v2_upgrade_token() != 33248) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_v2_upgrade_token() != 47968) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_v2_upgrade_token() != 55443) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_v2_upgrade_token() != 16498) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_account_cryptographic_state() != 64529) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_account_cryptographic_state() != 5639) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_account_cryptographic_state() != 5648) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_account_cryptographic_state() != 58262) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_account_cryptographic_state() != 51351) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_account_cryptographic_state() != 54805) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_masterpassword_unlock_data() != 49623) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_masterpassword_unlock_data() != 38657) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_masterpassword_unlock_data() != 14817) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_masterpassword_unlock_data() != 49302) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_masterpassword_unlock_data() != 62328) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_masterpassword_unlock_data() != 19769) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_webauthn_prf_unlock_data() != 44351) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_webauthn_prf_unlock_data() != 34734) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_webauthn_prf_unlock_data() != 41596) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_webauthn_prf_unlock_data() != 3472) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_webauthn_prf_unlock_data() != 223) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_webauthn_prf_unlock_data() != 14763) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_kdf_config() != 24096) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_kdf_config() != 64543) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_kdf_config() != 38912) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_kdf_config() != 1384) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_kdf_config() != 47539) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_kdf_config() != 14147) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_v2_encrypted_migrations_grace_period_start() != 52484) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_set_v2_encrypted_migrations_grace_period_start() != 38332) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_v2_encrypted_migrations_grace_period_start() != 30674) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_get_v2_encrypted_migrations_grace_period_start() != 5083) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_v2_encrypted_migrations_grace_period_start() != 57812) {
+    if (uniffi_bitwarden_core_checksum_method_statebridgeforeignimpl_clear_v2_encrypted_migrations_grace_period_start() != 26819) {
         return InitializationResult.apiChecksumMismatch
     }
 

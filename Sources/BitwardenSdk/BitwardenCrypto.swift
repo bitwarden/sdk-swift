@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -626,7 +648,7 @@ public func FfiConverterTypeRotateableKeySet_lift(_ buf: RustBuffer) throws -> R
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRotateableKeySet_lower(_ value: RotateableKeySet) -> RustBuffer {
+@Sendable public func FfiConverterTypeRotateableKeySet_lower(_ value: RotateableKeySet) -> RustBuffer {
     return FfiConverterTypeRotateableKeySet.lower(value)
 }
 
@@ -697,7 +719,7 @@ public func FfiConverterTypeRsaKeyPair_lift(_ buf: RustBuffer) throws -> RsaKeyP
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRsaKeyPair_lower(_ value: RsaKeyPair) -> RustBuffer {
+@Sendable public func FfiConverterTypeRsaKeyPair_lower(_ value: RsaKeyPair) -> RustBuffer {
     return FfiConverterTypeRsaKeyPair.lower(value)
 }
 
@@ -783,7 +805,7 @@ public func FfiConverterTypeTrustDeviceResponse_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTrustDeviceResponse_lower(_ value: TrustDeviceResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeTrustDeviceResponse_lower(_ value: TrustDeviceResponse) -> RustBuffer {
     return FfiConverterTypeTrustDeviceResponse.lower(value)
 }
 
@@ -1066,7 +1088,7 @@ public func FfiConverterTypeCryptoError_lift(_ buf: RustBuffer) throws -> Crypto
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCryptoError_lower(_ value: CryptoError) -> RustBuffer {
+@Sendable public func FfiConverterTypeCryptoError_lower(_ value: CryptoError) -> RustBuffer {
     return FfiConverterTypeCryptoError.lower(value)
 }
 
@@ -1131,7 +1153,7 @@ public func FfiConverterTypeHashPurpose_lift(_ buf: RustBuffer) throws -> HashPu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHashPurpose_lower(_ value: HashPurpose) -> RustBuffer {
+@Sendable public func FfiConverterTypeHashPurpose_lower(_ value: HashPurpose) -> RustBuffer {
     return FfiConverterTypeHashPurpose.lower(value)
 }
 
@@ -1211,7 +1233,7 @@ public func FfiConverterTypeKdf_lift(_ buf: RustBuffer) throws -> Kdf {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKdf_lower(_ value: Kdf) -> RustBuffer {
+@Sendable public func FfiConverterTypeKdf_lower(_ value: Kdf) -> RustBuffer {
     return FfiConverterTypeKdf.lower(value)
 }
 
@@ -1251,7 +1273,7 @@ public func FfiConverterTypeDataEnvelope_lift(_ value: RustBuffer) throws -> Dat
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDataEnvelope_lower(_ value: DataEnvelope) -> RustBuffer {
+@Sendable public func FfiConverterTypeDataEnvelope_lower(_ value: DataEnvelope) -> RustBuffer {
     return FfiConverterTypeDataEnvelope.lower(value)
 }
 
@@ -1291,7 +1313,7 @@ public func FfiConverterTypeEncString_lift(_ value: RustBuffer) throws -> EncStr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEncString_lower(_ value: EncString) -> RustBuffer {
+@Sendable public func FfiConverterTypeEncString_lower(_ value: EncString) -> RustBuffer {
     return FfiConverterTypeEncString.lower(value)
 }
 
@@ -1331,7 +1353,7 @@ public func FfiConverterTypeHighEntropySecret_lift(_ value: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHighEntropySecret_lower(_ value: HighEntropySecret) -> RustBuffer {
+@Sendable public func FfiConverterTypeHighEntropySecret_lower(_ value: HighEntropySecret) -> RustBuffer {
     return FfiConverterTypeHighEntropySecret.lower(value)
 }
 
@@ -1371,7 +1393,7 @@ public func FfiConverterTypeKeyId_lift(_ value: RustBuffer) throws -> KeyId {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyId_lower(_ value: KeyId) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyId_lower(_ value: KeyId) -> RustBuffer {
     return FfiConverterTypeKeyId.lower(value)
 }
 
@@ -1411,7 +1433,7 @@ public func FfiConverterTypeNonZeroU32_lift(_ value: UInt32) throws -> NonZeroU3
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNonZeroU32_lower(_ value: NonZeroU32) -> UInt32 {
+@Sendable public func FfiConverterTypeNonZeroU32_lower(_ value: NonZeroU32) -> UInt32 {
     return FfiConverterTypeNonZeroU32.lower(value)
 }
 
@@ -1451,7 +1473,7 @@ public func FfiConverterTypePasswordProtectedKeyEnvelope_lift(_ value: RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordProtectedKeyEnvelope_lower(_ value: PasswordProtectedKeyEnvelope) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordProtectedKeyEnvelope_lower(_ value: PasswordProtectedKeyEnvelope) -> RustBuffer {
     return FfiConverterTypePasswordProtectedKeyEnvelope.lower(value)
 }
 
@@ -1491,7 +1513,7 @@ public func FfiConverterTypePublicKey_lift(_ value: RustBuffer) throws -> Public
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePublicKey_lower(_ value: PublicKey) -> RustBuffer {
+@Sendable public func FfiConverterTypePublicKey_lower(_ value: PublicKey) -> RustBuffer {
     return FfiConverterTypePublicKey.lower(value)
 }
 
@@ -1531,7 +1553,7 @@ public func FfiConverterTypeSecretProtectedKeyEnvelope_lift(_ value: RustBuffer)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSecretProtectedKeyEnvelope_lower(_ value: SecretProtectedKeyEnvelope) -> RustBuffer {
+@Sendable public func FfiConverterTypeSecretProtectedKeyEnvelope_lower(_ value: SecretProtectedKeyEnvelope) -> RustBuffer {
     return FfiConverterTypeSecretProtectedKeyEnvelope.lower(value)
 }
 
@@ -1571,7 +1593,7 @@ public func FfiConverterTypeSignedPublicKey_lift(_ value: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSignedPublicKey_lower(_ value: SignedPublicKey) -> RustBuffer {
+@Sendable public func FfiConverterTypeSignedPublicKey_lower(_ value: SignedPublicKey) -> RustBuffer {
     return FfiConverterTypeSignedPublicKey.lower(value)
 }
 
@@ -1611,7 +1633,7 @@ public func FfiConverterTypeSymmetricCryptoKey_lift(_ value: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSymmetricCryptoKey_lower(_ value: SymmetricCryptoKey) -> RustBuffer {
+@Sendable public func FfiConverterTypeSymmetricCryptoKey_lower(_ value: SymmetricCryptoKey) -> RustBuffer {
     return FfiConverterTypeSymmetricCryptoKey.lower(value)
 }
 
@@ -1651,7 +1673,7 @@ public func FfiConverterTypeUnsignedSharedKey_lift(_ value: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUnsignedSharedKey_lower(_ value: UnsignedSharedKey) -> RustBuffer {
+@Sendable public func FfiConverterTypeUnsignedSharedKey_lower(_ value: UnsignedSharedKey) -> RustBuffer {
     return FfiConverterTypeUnsignedSharedKey.lower(value)
 }
 
@@ -1665,7 +1687,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_crypto_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

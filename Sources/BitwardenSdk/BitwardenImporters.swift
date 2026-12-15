@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -601,7 +623,7 @@ public func FfiConverterTypeCipherTypeCount_lift(_ buf: RustBuffer) throws -> Ci
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCipherTypeCount_lower(_ value: CipherTypeCount) -> RustBuffer {
+@Sendable public func FfiConverterTypeCipherTypeCount_lower(_ value: CipherTypeCount) -> RustBuffer {
     return FfiConverterTypeCipherTypeCount.lower(value)
 }
 
@@ -692,7 +714,7 @@ public func FfiConverterTypeCredentials_lift(_ buf: RustBuffer) throws -> Creden
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCredentials_lower(_ value: Credentials) -> RustBuffer {
+@Sendable public func FfiConverterTypeCredentials_lower(_ value: Credentials) -> RustBuffer {
     return FfiConverterTypeCredentials.lower(value)
 }
 
@@ -764,7 +786,7 @@ public func FfiConverterTypeImportOptions_lift(_ buf: RustBuffer) throws -> Impo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImportOptions_lower(_ value: ImportOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeImportOptions_lower(_ value: ImportOptions) -> RustBuffer {
     return FfiConverterTypeImportOptions.lower(value)
 }
 
@@ -826,7 +848,7 @@ public func FfiConverterTypeImportSummary_lift(_ buf: RustBuffer) throws -> Impo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImportSummary_lower(_ value: ImportSummary) -> RustBuffer {
+@Sendable public func FfiConverterTypeImportSummary_lower(_ value: ImportSummary) -> RustBuffer {
     return FfiConverterTypeImportSummary.lower(value)
 }
 
@@ -889,7 +911,7 @@ public func FfiConverterTypeImportTargetCollection_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImportTargetCollection_lower(_ value: ImportTargetCollection) -> RustBuffer {
+@Sendable public func FfiConverterTypeImportTargetCollection_lower(_ value: ImportTargetCollection) -> RustBuffer {
     return FfiConverterTypeImportTargetCollection.lower(value)
 }
 
@@ -946,7 +968,7 @@ public func FfiConverterTypeImportTargetFolder_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImportTargetFolder_lower(_ value: ImportTargetFolder) -> RustBuffer {
+@Sendable public func FfiConverterTypeImportTargetFolder_lower(_ value: ImportTargetFolder) -> RustBuffer {
     return FfiConverterTypeImportTargetFolder.lower(value)
 }
 
@@ -1007,7 +1029,7 @@ public func FfiConverterTypeOnePasswordImportSummary_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOnePasswordImportSummary_lower(_ value: OnePasswordImportSummary) -> RustBuffer {
+@Sendable public func FfiConverterTypeOnePasswordImportSummary_lower(_ value: OnePasswordImportSummary) -> RustBuffer {
     return FfiConverterTypeOnePasswordImportSummary.lower(value)
 }
 
@@ -1080,7 +1102,7 @@ public func FfiConverterTypeSignInAddress_lift(_ buf: RustBuffer) throws -> Sign
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSignInAddress_lower(_ value: SignInAddress) -> RustBuffer {
+@Sendable public func FfiConverterTypeSignInAddress_lower(_ value: SignInAddress) -> RustBuffer {
     return FfiConverterTypeSignInAddress.lower(value)
 }
 
@@ -1149,7 +1171,7 @@ public func FfiConverterTypeSignInMethods_lift(_ buf: RustBuffer) throws -> Sign
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSignInMethods_lower(_ value: SignInMethods) -> RustBuffer {
+@Sendable public func FfiConverterTypeSignInMethods_lower(_ value: SignInMethods) -> RustBuffer {
     return FfiConverterTypeSignInMethods.lower(value)
 }
 
@@ -1238,7 +1260,7 @@ public func FfiConverterTypeSkippedItem_lift(_ buf: RustBuffer) throws -> Skippe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSkippedItem_lower(_ value: SkippedItem) -> RustBuffer {
+@Sendable public func FfiConverterTypeSkippedItem_lower(_ value: SkippedItem) -> RustBuffer {
     return FfiConverterTypeSkippedItem.lower(value)
 }
 
@@ -1317,7 +1339,7 @@ public func FfiConverterTypeSkippedVault_lift(_ buf: RustBuffer) throws -> Skipp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSkippedVault_lower(_ value: SkippedVault) -> RustBuffer {
+@Sendable public func FfiConverterTypeSkippedVault_lower(_ value: SkippedVault) -> RustBuffer {
     return FfiConverterTypeSkippedVault.lower(value)
 }
 
@@ -1389,7 +1411,7 @@ public func FfiConverterTypeSsoCredentials_lift(_ buf: RustBuffer) throws -> Sso
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSsoCredentials_lower(_ value: SsoCredentials) -> RustBuffer {
+@Sendable public func FfiConverterTypeSsoCredentials_lower(_ value: SsoCredentials) -> RustBuffer {
     return FfiConverterTypeSsoCredentials.lower(value)
 }
 
@@ -1638,7 +1660,7 @@ public func FfiConverterTypeImportError_lift(_ buf: RustBuffer) throws -> Import
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeImportError_lower(_ value: ImportError) -> RustBuffer {
+@Sendable public func FfiConverterTypeImportError_lower(_ value: ImportError) -> RustBuffer {
     return FfiConverterTypeImportError.lower(value)
 }
 
@@ -1917,7 +1939,7 @@ public func FfiConverterTypeItemCategory_lift(_ buf: RustBuffer) throws -> ItemC
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeItemCategory_lower(_ value: ItemCategory) -> RustBuffer {
+@Sendable public func FfiConverterTypeItemCategory_lower(_ value: ItemCategory) -> RustBuffer {
     return FfiConverterTypeItemCategory.lower(value)
 }
 
@@ -2017,7 +2039,7 @@ public func FfiConverterTypeSignInDomain_lift(_ buf: RustBuffer) throws -> SignI
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSignInDomain_lower(_ value: SignInDomain) -> RustBuffer {
+@Sendable public func FfiConverterTypeSignInDomain_lower(_ value: SignInDomain) -> RustBuffer {
     return FfiConverterTypeSignInDomain.lower(value)
 }
 
@@ -2092,7 +2114,7 @@ public func FfiConverterTypeSkippedReason_lift(_ buf: RustBuffer) throws -> Skip
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSkippedReason_lower(_ value: SkippedReason) -> RustBuffer {
+@Sendable public func FfiConverterTypeSkippedReason_lower(_ value: SkippedReason) -> RustBuffer {
     return FfiConverterTypeSkippedReason.lower(value)
 }
 
@@ -2326,7 +2348,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_importers_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {

@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -711,7 +733,7 @@ public func FfiConverterTypeJitMasterPasswordRegistrationRequest_lift(_ buf: Rus
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeJitMasterPasswordRegistrationRequest_lower(_ value: JitMasterPasswordRegistrationRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeJitMasterPasswordRegistrationRequest_lower(_ value: JitMasterPasswordRegistrationRequest) -> RustBuffer {
     return FfiConverterTypeJitMasterPasswordRegistrationRequest.lower(value)
 }
 
@@ -790,7 +812,7 @@ public func FfiConverterTypeJitMasterPasswordRegistrationResponse_lift(_ buf: Ru
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeJitMasterPasswordRegistrationResponse_lower(_ value: JitMasterPasswordRegistrationResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeJitMasterPasswordRegistrationResponse_lower(_ value: JitMasterPasswordRegistrationResponse) -> RustBuffer {
     return FfiConverterTypeJitMasterPasswordRegistrationResponse.lower(value)
 }
 
@@ -879,7 +901,7 @@ public func FfiConverterTypeKeyConnectorRegistrationResult_lift(_ buf: RustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyConnectorRegistrationResult_lower(_ value: KeyConnectorRegistrationResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyConnectorRegistrationResult_lower(_ value: KeyConnectorRegistrationResult) -> RustBuffer {
     return FfiConverterTypeKeyConnectorRegistrationResult.lower(value)
 }
 
@@ -938,7 +960,7 @@ public func FfiConverterTypeKeyConnectorUserDecryptionOption_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyConnectorUserDecryptionOption_lower(_ value: KeyConnectorUserDecryptionOption) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyConnectorUserDecryptionOption_lower(_ value: KeyConnectorUserDecryptionOption) -> RustBuffer {
     return FfiConverterTypeKeyConnectorUserDecryptionOption.lower(value)
 }
 
@@ -1041,7 +1063,7 @@ public func FfiConverterTypeLoginDeviceRequest_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLoginDeviceRequest_lower(_ value: LoginDeviceRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeLoginDeviceRequest_lower(_ value: LoginDeviceRequest) -> RustBuffer {
     return FfiConverterTypeLoginDeviceRequest.lower(value)
 }
 
@@ -1111,7 +1133,7 @@ public func FfiConverterTypeLoginRequest_lift(_ buf: RustBuffer) throws -> Login
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLoginRequest_lower(_ value: LoginRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeLoginRequest_lower(_ value: LoginRequest) -> RustBuffer {
     return FfiConverterTypeLoginRequest.lower(value)
 }
 
@@ -1313,7 +1335,7 @@ public func FfiConverterTypeLoginSuccessResponse_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLoginSuccessResponse_lower(_ value: LoginSuccessResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeLoginSuccessResponse_lower(_ value: LoginSuccessResponse) -> RustBuffer {
     return FfiConverterTypeLoginSuccessResponse.lower(value)
 }
 
@@ -1404,7 +1426,7 @@ public func FfiConverterTypePasswordLoginRequest_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordLoginRequest_lower(_ value: PasswordLoginRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordLoginRequest_lower(_ value: PasswordLoginRequest) -> RustBuffer {
     return FfiConverterTypePasswordLoginRequest.lower(value)
 }
 
@@ -1473,7 +1495,7 @@ public func FfiConverterTypePasswordPreloginResponse_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordPreloginResponse_lower(_ value: PasswordPreloginResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordPreloginResponse_lower(_ value: PasswordPreloginResponse) -> RustBuffer {
     return FfiConverterTypePasswordPreloginResponse.lower(value)
 }
 
@@ -1542,7 +1564,7 @@ public func FfiConverterTypeRegistrationFinishOpenOrgInviteData_lift(_ buf: Rust
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRegistrationFinishOpenOrgInviteData_lower(_ value: RegistrationFinishOpenOrgInviteData) -> RustBuffer {
+@Sendable public func FfiConverterTypeRegistrationFinishOpenOrgInviteData_lower(_ value: RegistrationFinishOpenOrgInviteData) -> RustBuffer {
     return FfiConverterTypeRegistrationFinishOpenOrgInviteData.lower(value)
 }
 
@@ -1611,7 +1633,7 @@ public func FfiConverterTypeSendAccessTokenResponse_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessTokenResponse_lower(_ value: SendAccessTokenResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessTokenResponse_lower(_ value: SendAccessTokenResponse) -> RustBuffer {
     return FfiConverterTypeSendAccessTokenResponse.lower(value)
 }
 
@@ -1728,7 +1750,7 @@ public func FfiConverterTypeTdeRegistrationRequest_lift(_ buf: RustBuffer) throw
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTdeRegistrationRequest_lower(_ value: TdeRegistrationRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeTdeRegistrationRequest_lower(_ value: TdeRegistrationRequest) -> RustBuffer {
     return FfiConverterTypeTdeRegistrationRequest.lower(value)
 }
 
@@ -1807,7 +1829,7 @@ public func FfiConverterTypeTdeRegistrationResponse_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTdeRegistrationResponse_lower(_ value: TdeRegistrationResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeTdeRegistrationResponse_lower(_ value: TdeRegistrationResponse) -> RustBuffer {
     return FfiConverterTypeTdeRegistrationResponse.lower(value)
 }
 
@@ -1916,7 +1938,7 @@ public func FfiConverterTypeTrustedDeviceUserDecryptionOption_lift(_ buf: RustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTrustedDeviceUserDecryptionOption_lower(_ value: TrustedDeviceUserDecryptionOption) -> RustBuffer {
+@Sendable public func FfiConverterTypeTrustedDeviceUserDecryptionOption_lower(_ value: TrustedDeviceUserDecryptionOption) -> RustBuffer {
     return FfiConverterTypeTrustedDeviceUserDecryptionOption.lower(value)
 }
 
@@ -2008,7 +2030,7 @@ public func FfiConverterTypeUserDecryptionOptionsResponse_lift(_ buf: RustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserDecryptionOptionsResponse_lower(_ value: UserDecryptionOptionsResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserDecryptionOptionsResponse_lower(_ value: UserDecryptionOptionsResponse) -> RustBuffer {
     return FfiConverterTypeUserDecryptionOptionsResponse.lower(value)
 }
 
@@ -2199,7 +2221,7 @@ public func FfiConverterTypeUserMasterPasswordRegistrationRequest_lift(_ buf: Ru
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserMasterPasswordRegistrationRequest_lower(_ value: UserMasterPasswordRegistrationRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserMasterPasswordRegistrationRequest_lower(_ value: UserMasterPasswordRegistrationRequest) -> RustBuffer {
     return FfiConverterTypeUserMasterPasswordRegistrationRequest.lower(value)
 }
 
@@ -2278,7 +2300,7 @@ public func FfiConverterTypeUserMasterPasswordRegistrationResponse_lift(_ buf: R
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserMasterPasswordRegistrationResponse_lower(_ value: UserMasterPasswordRegistrationResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserMasterPasswordRegistrationResponse_lower(_ value: UserMasterPasswordRegistrationResponse) -> RustBuffer {
     return FfiConverterTypeUserMasterPasswordRegistrationResponse.lower(value)
 }
 
@@ -2373,7 +2395,7 @@ public func FfiConverterTypeWebAuthnPrfUserDecryptionOption_lift(_ buf: RustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWebAuthnPrfUserDecryptionOption_lower(_ value: WebAuthnPrfUserDecryptionOption) -> RustBuffer {
+@Sendable public func FfiConverterTypeWebAuthnPrfUserDecryptionOption_lower(_ value: WebAuthnPrfUserDecryptionOption) -> RustBuffer {
     return FfiConverterTypeWebAuthnPrfUserDecryptionOption.lower(value)
 }
 
@@ -2440,7 +2462,7 @@ public func FfiConverterTypeLoginResponse_lift(_ buf: RustBuffer) throws -> Logi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLoginResponse_lower(_ value: LoginResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeLoginResponse_lower(_ value: LoginResponse) -> RustBuffer {
     return FfiConverterTypeLoginResponse.lower(value)
 }
 
@@ -2573,7 +2595,7 @@ public func FfiConverterTypePasswordLoginError_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordLoginError_lower(_ value: PasswordLoginError) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordLoginError_lower(_ value: PasswordLoginError) -> RustBuffer {
     return FfiConverterTypePasswordLoginError.lower(value)
 }
 
@@ -2667,7 +2689,7 @@ public func FfiConverterTypePasswordPreloginError_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePasswordPreloginError_lower(_ value: PasswordPreloginError) -> RustBuffer {
+@Sendable public func FfiConverterTypePasswordPreloginError_lower(_ value: PasswordPreloginError) -> RustBuffer {
     return FfiConverterTypePasswordPreloginError.lower(value)
 }
 
@@ -2781,7 +2803,7 @@ public func FfiConverterTypeRegistrationError_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeRegistrationError_lower(_ value: RegistrationError) -> RustBuffer {
+@Sendable public func FfiConverterTypeRegistrationError_lower(_ value: RegistrationError) -> RustBuffer {
     return FfiConverterTypeRegistrationError.lower(value)
 }
 
@@ -2975,7 +2997,7 @@ public func FfiConverterTypeSendAccessTokenApiErrorResponse_lift(_ buf: RustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessTokenApiErrorResponse_lower(_ value: SendAccessTokenApiErrorResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessTokenApiErrorResponse_lower(_ value: SendAccessTokenApiErrorResponse) -> RustBuffer {
     return FfiConverterTypeSendAccessTokenApiErrorResponse.lower(value)
 }
 
@@ -3072,7 +3094,7 @@ public func FfiConverterTypeSendAccessTokenError_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessTokenError_lower(_ value: SendAccessTokenError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessTokenError_lower(_ value: SendAccessTokenError) -> RustBuffer {
     return FfiConverterTypeSendAccessTokenError.lower(value)
 }
 
@@ -3161,7 +3183,7 @@ public func FfiConverterTypeSendAccessTokenInvalidGrantError_lift(_ buf: RustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessTokenInvalidGrantError_lower(_ value: SendAccessTokenInvalidGrantError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessTokenInvalidGrantError_lower(_ value: SendAccessTokenInvalidGrantError) -> RustBuffer {
     return FfiConverterTypeSendAccessTokenInvalidGrantError.lower(value)
 }
 
@@ -3262,7 +3284,7 @@ public func FfiConverterTypeSendAccessTokenInvalidRequestError_lift(_ buf: RustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSendAccessTokenInvalidRequestError_lower(_ value: SendAccessTokenInvalidRequestError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSendAccessTokenInvalidRequestError_lower(_ value: SendAccessTokenInvalidRequestError) -> RustBuffer {
     return FfiConverterTypeSendAccessTokenInvalidRequestError.lower(value)
 }
 
@@ -3710,7 +3732,7 @@ public func FfiConverterTypeUnexpectedIdentityError_lift(_ value: RustBuffer) th
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUnexpectedIdentityError_lower(_ value: UnexpectedIdentityError) -> RustBuffer {
+@Sendable public func FfiConverterTypeUnexpectedIdentityError_lower(_ value: UnexpectedIdentityError) -> RustBuffer {
     return FfiConverterTypeUnexpectedIdentityError.lower(value)
 }
 
@@ -3724,7 +3746,7 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_bitwarden_auth_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
