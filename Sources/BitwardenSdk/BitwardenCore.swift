@@ -8507,30 +8507,6 @@ fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeUserId: FfiConverterRustBuffer {
-    typealias SwiftType = UserId?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeUserId.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeUserId.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeV2EncryptedMigrationsGracePeriodStart: FfiConverterRustBuffer {
     typealias SwiftType = V2EncryptedMigrationsGracePeriodStart?
 
@@ -8643,6 +8619,30 @@ fileprivate struct FfiConverterOptionTypeSymmetricCryptoKey: FfiConverterRustBuf
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeSymmetricCryptoKey.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeUserId: FfiConverterRustBuffer {
+    typealias SwiftType = UserId?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeUserId.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeUserId.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -8814,46 +8814,6 @@ public func FfiConverterTypeNaiveDate_lift(_ value: RustBuffer) throws -> NaiveD
 
 
 
-public typealias OrganizationId = Uuid
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeOrganizationId: FfiConverter {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OrganizationId {
-        return try FfiConverterTypeUuid.read(from: &buf)
-    }
-
-    public static func write(_ value: OrganizationId, into buf: inout [UInt8]) {
-        return FfiConverterTypeUuid.write(value, into: &buf)
-    }
-
-    public static func lift(_ value: RustBuffer) throws -> OrganizationId {
-        return try FfiConverterTypeUuid_lift(value)
-    }
-
-    public static func lower(_ value: OrganizationId) -> RustBuffer {
-        return FfiConverterTypeUuid_lower(value)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeOrganizationId_lift(_ value: RustBuffer) throws -> OrganizationId {
-    return try FfiConverterTypeOrganizationId.lift(value)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeOrganizationId_lower(_ value: OrganizationId) -> RustBuffer {
-    return FfiConverterTypeOrganizationId.lower(value)
-}
-
-
-
 public typealias SignedSecurityState = String
 
 #if swift(>=5.8)
@@ -8890,86 +8850,6 @@ public func FfiConverterTypeSignedSecurityState_lift(_ value: RustBuffer) throws
 #endif
 @Sendable public func FfiConverterTypeSignedSecurityState_lower(_ value: SignedSecurityState) -> RustBuffer {
     return FfiConverterTypeSignedSecurityState.lower(value)
-}
-
-
-
-public typealias UserId = Uuid
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeUserId: FfiConverter {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserId {
-        return try FfiConverterTypeUuid.read(from: &buf)
-    }
-
-    public static func write(_ value: UserId, into buf: inout [UInt8]) {
-        return FfiConverterTypeUuid.write(value, into: &buf)
-    }
-
-    public static func lift(_ value: RustBuffer) throws -> UserId {
-        return try FfiConverterTypeUuid_lift(value)
-    }
-
-    public static func lower(_ value: UserId) -> RustBuffer {
-        return FfiConverterTypeUuid_lower(value)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUserId_lift(_ value: RustBuffer) throws -> UserId {
-    return try FfiConverterTypeUserId.lift(value)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeUserId_lower(_ value: UserId) -> RustBuffer {
-    return FfiConverterTypeUserId.lower(value)
-}
-
-
-
-public typealias Uuid = String
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeUuid: FfiConverter {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Uuid {
-        return try FfiConverterString.read(from: &buf)
-    }
-
-    public static func write(_ value: Uuid, into buf: inout [UInt8]) {
-        return FfiConverterString.write(value, into: &buf)
-    }
-
-    public static func lift(_ value: RustBuffer) throws -> Uuid {
-        return try FfiConverterString.lift(value)
-    }
-
-    public static func lower(_ value: Uuid) -> RustBuffer {
-        return FfiConverterString.lower(value)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUuid_lift(_ value: RustBuffer) throws -> Uuid {
-    return try FfiConverterTypeUuid.lift(value)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeUuid_lower(_ value: Uuid) -> RustBuffer {
-    return FfiConverterTypeUuid.lower(value)
 }
 
 
@@ -9285,6 +9165,7 @@ private let initializationResult: InitializationResult = {
     uniffiCallbackInitStateBridgeForeignImpl()
     uniffiEnsureBitwardenCryptoInitialized()
     uniffiEnsureBitwardenEncodingInitialized()
+    uniffiEnsureBitwardenUuidInitialized()
     return InitializationResult.ok
 }()
 

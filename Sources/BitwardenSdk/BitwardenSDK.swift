@@ -17619,7 +17619,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_vaultclient_password_history() != 15831) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_create_attachment() != 56515) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_create_attachment() != 23896) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_buffer() != 18792) {
@@ -17628,7 +17628,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_decrypt_file() != 39464) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_delete_attachment() != 13223) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_delete_attachment() != 36591) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_buffer() != 50900) {
@@ -17637,16 +17637,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_encrypt_file() != 63148) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_get_attachment_download_url() != 54925) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_get_attachment_download_url() != 31349) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_renew_file_upload_url() != 5930) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_renew_file_upload_url() != 59073) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_upgrade_attachment() != 7791) {
+    if (uniffi_bitwarden_uniffi_checksum_method_attachmentsclient_upgrade_attachment() != 25745) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_bulk_update_collections() != 11189) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_bulk_update_collections() != 14815) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_create() != 31503) {
@@ -17664,10 +17664,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_decrypt_list_with_failures() != 28216) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete() != 34212) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete() != 52289) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete_many() != 46853) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_delete_many() != 60413) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_edit() != 55997) {
@@ -17685,7 +17685,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_encrypt_list() != 37181) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get() != 61600) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get() != 23794) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_get_all() != 11424) {
@@ -17694,34 +17694,34 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_list() != 18653) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_many() != 51057) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_many() != 63200) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_to_organization() != 7452) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_move_to_organization() != 63094) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_prepare_ciphers_for_bulk_share() != 28788) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_prepare_ciphers_for_bulk_share() != 1379) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore() != 15431) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore() != 43531) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore_many() != 19791) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_restore_many() != 60123) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_cipher() != 14608) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_cipher() != 31297) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_ciphers_bulk() != 18789) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_share_ciphers_bulk() != 43822) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete() != 15789) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete() != 14670) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete_many() != 39000) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_soft_delete_many() != 53149) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_update_collection() != 19455) {
+    if (uniffi_bitwarden_uniffi_checksum_method_ciphersclient_update_collection() != 36791) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_collectionviewnodeitem_get_ancestors() != 47346) {
@@ -17772,13 +17772,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_decrypt_list() != 14519) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_edit() != 37825) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_edit() != 15870) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_encrypt() != 16753) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_get() != 46320) {
+    if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_get() != 3403) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_foldersclient_list() != 39169) {
@@ -17831,6 +17831,7 @@ private let initializationResult: InitializationResult = {
     uniffiEnsureBitwardenStateInitialized()
     uniffiEnsureBitwardenUnlockInitialized()
     uniffiEnsureBitwardenUserCryptoManagementInitialized()
+    uniffiEnsureBitwardenUuidInitialized()
     uniffiEnsureBitwardenVaultInitialized()
     return InitializationResult.ok
 }()

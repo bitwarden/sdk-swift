@@ -840,7 +840,7 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
 
-    uniffiEnsureBitwardenCoreInitialized()
+    uniffiEnsureBitwardenUuidInitialized()
     return InitializationResult.ok
 }()
 

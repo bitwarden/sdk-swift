@@ -2356,7 +2356,7 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiEnsureBitwardenCollectionsInitialized()
-    uniffiEnsureBitwardenCoreInitialized()
+    uniffiEnsureBitwardenUuidInitialized()
     uniffiEnsureBitwardenVaultInitialized()
     return InitializationResult.ok
 }()
