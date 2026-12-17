@@ -7646,6 +7646,98 @@ public func FfiConverterTypeCreateFolderError_lift(_ buf: RustBuffer) throws -> 
 
 
 /**
+ * Errors returned when decrypting an attachment of a grantor's vault item.
+ */
+public 
+enum DecryptEmergencyAccessAttachmentError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * The buffer is malformed, or the attachment key doesn't decrypt it.
+     */
+    case Crypto(message: String)
+    
+    /**
+     * The attachment uses legacy v1 encryption, which has no attachment key.
+     */
+    case LegacyAttachmentUnsupported(message: String)
+    
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension DecryptEmergencyAccessAttachmentError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDecryptEmergencyAccessAttachmentError: FfiConverterRustBuffer {
+    typealias SwiftType = DecryptEmergencyAccessAttachmentError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DecryptEmergencyAccessAttachmentError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Crypto(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .LegacyAttachmentUnsupported(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DecryptEmergencyAccessAttachmentError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        case .Crypto(_ /* message is ignored*/):
+            writeInt(&buf, Int32(1))
+        case .LegacyAttachmentUnsupported(_ /* message is ignored*/):
+            writeInt(&buf, Int32(2))
+
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDecryptEmergencyAccessAttachmentError_lift(_ buf: RustBuffer) throws -> DecryptEmergencyAccessAttachmentError {
+    return try FfiConverterTypeDecryptEmergencyAccessAttachmentError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeDecryptEmergencyAccessAttachmentError_lower(_ value: DecryptEmergencyAccessAttachmentError) -> RustBuffer {
+    return FfiConverterTypeDecryptEmergencyAccessAttachmentError.lower(value)
+}
+
+
+/**
  * Generic error type for decryption errors
  */
 public 
