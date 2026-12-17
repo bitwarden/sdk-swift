@@ -542,7 +542,7 @@ public protocol CryptoSyncHandlerClientProtocol: AnyObject, Sendable {
      * Runs the key management sync work. Call this after each sync, once the user's cryptographic
      * state has been applied.
      */
-    func onSync(data: CryptoSyncData) async 
+    func onSync(data: CryptoSyncData) async throws 
     
 }
 /**
@@ -605,9 +605,9 @@ open class CryptoSyncHandlerClient: CryptoSyncHandlerClientProtocol, @unchecked 
      * Runs the key management sync work. Call this after each sync, once the user's cryptographic
      * state has been applied.
      */
-open func onSync(data: CryptoSyncData)async   {
+open func onSync(data: CryptoSyncData)async throws   {
     return
-        try!  await uniffiRustCallAsync(
+        try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_bitwarden_crypto_sync_handler_fn_method_cryptosynchandlerclient_on_sync(
                         self.uniffiCloneHandle(),FfiConverterTypeCryptoSyncData_lower(data)
@@ -617,8 +617,7 @@ open func onSync(data: CryptoSyncData)async   {
             completeFunc: ffi_bitwarden_crypto_sync_handler_rust_future_complete_void,
             freeFunc: ffi_bitwarden_crypto_sync_handler_rust_future_free_void,
             liftFunc: { $0 },
-            errorHandler: nil
-            
+            errorHandler: FfiConverterTypeCryptoSyncError_lift
         )
 }
     
@@ -825,6 +824,88 @@ public func FfiConverterTypeCryptoSyncUserDecryption_lift(_ buf: RustBuffer) thr
 #endif
 @Sendable public func FfiConverterTypeCryptoSyncUserDecryption_lower(_ value: CryptoSyncUserDecryption) -> RustBuffer {
     return FfiConverterTypeCryptoSyncUserDecryption.lower(value)
+}
+
+
+/**
+ * Errors returned by [`CryptoSyncHandlerClient::on_sync`].
+ */
+public 
+enum CryptoSyncError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * The sync carried an account cryptographic state that downgrades the local one, such as V1
+     * for a V2 account. Nothing was written to state.
+     */
+    case RefusedReplay(message: String)
+    
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension CryptoSyncError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCryptoSyncError: FfiConverterRustBuffer {
+    typealias SwiftType = CryptoSyncError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CryptoSyncError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .RefusedReplay(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CryptoSyncError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        case .RefusedReplay(_ /* message is ignored*/):
+            writeInt(&buf, Int32(1))
+
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCryptoSyncError_lift(_ buf: RustBuffer) throws -> CryptoSyncError {
+    return try FfiConverterTypeCryptoSyncError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCryptoSyncError_lower(_ value: CryptoSyncError) -> RustBuffer {
+    return FfiConverterTypeCryptoSyncError.lower(value)
 }
 
 #if swift(>=5.8)
@@ -1059,7 +1140,7 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bitwarden_crypto_sync_handler_checksum_method_cryptosynchandlerclient_on_sync() != 3463) {
+    if (uniffi_bitwarden_crypto_sync_handler_checksum_method_cryptosynchandlerclient_on_sync() != 24152) {
         return InitializationResult.apiChecksumMismatch
     }
 
