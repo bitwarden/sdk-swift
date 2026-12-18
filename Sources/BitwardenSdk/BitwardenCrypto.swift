@@ -847,6 +847,8 @@ enum CryptoError: Swift.Error, Equatable, Hashable, Codable, Foundation.Localize
     
     case UnparseableEncString(message: String)
     
+    case UnparseableUnsignedSharedKey(message: String)
+    
     case Rsa(message: String)
     
     case Fingerprint(message: String)
@@ -962,47 +964,51 @@ public struct FfiConverterTypeCryptoError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 17: return .Rsa(
+        case 17: return .UnparseableUnsignedSharedKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 18: return .Fingerprint(
+        case 18: return .Rsa(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 19: return .Argon(
+        case 19: return .Fingerprint(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 20: return .ZeroNumber(
+        case 20: return .Argon(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 21: return .OperationNotSupported(
+        case 21: return .ZeroNumber(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 22: return .WrongKeyType(
+        case 22: return .OperationNotSupported(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 23: return .WrongCoseKeyId(
+        case 23: return .WrongKeyType(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 24: return .InvalidNonceLength(
+        case 24: return .WrongCoseKeyId(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 25: return .InvalidPadding(
+        case 25: return .InvalidNonceLength(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 26: return .Signature(
+        case 26: return .InvalidPadding(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 27: return .Encoding(
+        case 27: return .Signature(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 28: return .Encoding(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -1049,28 +1055,30 @@ public struct FfiConverterTypeCryptoError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(15))
         case .UnparseableEncString(_ /* message is ignored*/):
             writeInt(&buf, Int32(16))
-        case .Rsa(_ /* message is ignored*/):
+        case .UnparseableUnsignedSharedKey(_ /* message is ignored*/):
             writeInt(&buf, Int32(17))
-        case .Fingerprint(_ /* message is ignored*/):
+        case .Rsa(_ /* message is ignored*/):
             writeInt(&buf, Int32(18))
-        case .Argon(_ /* message is ignored*/):
+        case .Fingerprint(_ /* message is ignored*/):
             writeInt(&buf, Int32(19))
-        case .ZeroNumber(_ /* message is ignored*/):
+        case .Argon(_ /* message is ignored*/):
             writeInt(&buf, Int32(20))
-        case .OperationNotSupported(_ /* message is ignored*/):
+        case .ZeroNumber(_ /* message is ignored*/):
             writeInt(&buf, Int32(21))
-        case .WrongKeyType(_ /* message is ignored*/):
+        case .OperationNotSupported(_ /* message is ignored*/):
             writeInt(&buf, Int32(22))
-        case .WrongCoseKeyId(_ /* message is ignored*/):
+        case .WrongKeyType(_ /* message is ignored*/):
             writeInt(&buf, Int32(23))
-        case .InvalidNonceLength(_ /* message is ignored*/):
+        case .WrongCoseKeyId(_ /* message is ignored*/):
             writeInt(&buf, Int32(24))
-        case .InvalidPadding(_ /* message is ignored*/):
+        case .InvalidNonceLength(_ /* message is ignored*/):
             writeInt(&buf, Int32(25))
-        case .Signature(_ /* message is ignored*/):
+        case .InvalidPadding(_ /* message is ignored*/):
             writeInt(&buf, Int32(26))
-        case .Encoding(_ /* message is ignored*/):
+        case .Signature(_ /* message is ignored*/):
             writeInt(&buf, Int32(27))
+        case .Encoding(_ /* message is ignored*/):
+            writeInt(&buf, Int32(28))
 
         
         }
