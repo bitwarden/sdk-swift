@@ -1002,7 +1002,7 @@ public protocol AuthClientProtocol: AnyObject, Sendable {
     /**
      * Initialize a new auth request
      */
-    func newAuthRequest(email: String) throws  -> AuthRequestResponse
+    func newAuthRequest(email: String) async throws  -> AuthRequestResponse
     
     /**
      * Calculate Password Strength
@@ -1213,14 +1213,20 @@ open func makeRegisterTdeKeys(email: String, orgPublicKey: B64, rememberDevice: 
     /**
      * Initialize a new auth request
      */
-open func newAuthRequest(email: String)throws  -> AuthRequestResponse  {
-    return try  FfiConverterTypeAuthRequestResponse_lift(try rustCallWithError(FfiConverterTypeBitwardenError_lift) {
-        uniffiCallStatus in
-    uniffi_bitwarden_uniffi_fn_method_authclient_new_auth_request(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(email),uniffiCallStatus
-    )
-})
+open func newAuthRequest(email: String)async throws  -> AuthRequestResponse  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_bitwarden_uniffi_fn_method_authclient_new_auth_request(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(email)
+                )
+            },
+            pollFunc: ffi_bitwarden_uniffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_bitwarden_uniffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_bitwarden_uniffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAuthRequestResponse_lift,
+            errorHandler: FfiConverterTypeBitwardenError_lift
+        )
 }
     
     /**
@@ -17142,7 +17148,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bitwarden_uniffi_checksum_method_authclient_make_register_tde_keys() != 33131) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bitwarden_uniffi_checksum_method_authclient_new_auth_request() != 20080) {
+    if (uniffi_bitwarden_uniffi_checksum_method_authclient_new_auth_request() != 4097) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bitwarden_uniffi_checksum_method_authclient_password_strength() != 57969) {
