@@ -588,6 +588,85 @@ fileprivate struct FfiConverterString: FfiConverter {
 
 
 /**
+ * Public SDK request model for logging in with a personal API key.
+ */
+public struct ApiKeyLoginRequest: Equatable, Hashable {
+    /**
+     * Personal API key client ID, in the form `user.<user id>`.
+     */
+    public let clientId: String
+    /**
+     * Personal API key client secret.
+     */
+    public let clientSecret: String
+    /**
+     * The device making the request.
+     */
+    public let device: LoginDeviceRequest
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Personal API key client ID, in the form `user.<user id>`.
+         */clientId: String, 
+        /**
+         * Personal API key client secret.
+         */clientSecret: String, 
+        /**
+         * The device making the request.
+         */device: LoginDeviceRequest) {
+        self.clientId = clientId
+        self.clientSecret = clientSecret
+        self.device = device
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ApiKeyLoginRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeApiKeyLoginRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ApiKeyLoginRequest {
+        return
+            try ApiKeyLoginRequest(
+                clientId: FfiConverterString.read(from: &buf), 
+                clientSecret: FfiConverterString.read(from: &buf), 
+                device: FfiConverterTypeLoginDeviceRequest.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ApiKeyLoginRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.clientId, into: &buf)
+        FfiConverterString.write(value.clientSecret, into: &buf)
+        FfiConverterTypeLoginDeviceRequest.write(value.device, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeApiKeyLoginRequest_lift(_ buf: RustBuffer) throws -> ApiKeyLoginRequest {
+    return try FfiConverterTypeApiKeyLoginRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeApiKeyLoginRequest_lower(_ value: ApiKeyLoginRequest) -> RustBuffer {
+    return FfiConverterTypeApiKeyLoginRequest.lower(value)
+}
+
+
+/**
  * Request parameters for SSO JIT master password registration.
  */
 public struct JitMasterPasswordRegistrationRequest: Equatable, Hashable {
@@ -2397,6 +2476,99 @@ public func FfiConverterTypeWebAuthnPrfUserDecryptionOption_lift(_ buf: RustBuff
 #endif
 @Sendable public func FfiConverterTypeWebAuthnPrfUserDecryptionOption_lower(_ value: WebAuthnPrfUserDecryptionOption) -> RustBuffer {
     return FfiConverterTypeWebAuthnPrfUserDecryptionOption.lower(value)
+}
+
+
+/**
+ * Errors that can occur when logging in with a personal API key.
+ */
+public 
+enum ApiKeyLoginError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * The server rejected the API key's client ID or client secret.
+     */
+    case InvalidApiKey(message: String)
+    
+    /**
+     * An unknown or unexpected error occurred during login, including network errors and
+     * malformed server responses. The contained string describes what went wrong.
+     */
+    case Unknown(message: String)
+    
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension ApiKeyLoginError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeApiKeyLoginError: FfiConverterRustBuffer {
+    typealias SwiftType = ApiKeyLoginError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ApiKeyLoginError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .InvalidApiKey(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .Unknown(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ApiKeyLoginError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        case .InvalidApiKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(1))
+        case .Unknown(_ /* message is ignored*/):
+            writeInt(&buf, Int32(2))
+
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeApiKeyLoginError_lift(_ buf: RustBuffer) throws -> ApiKeyLoginError {
+    return try FfiConverterTypeApiKeyLoginError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeApiKeyLoginError_lower(_ value: ApiKeyLoginError) -> RustBuffer {
+    return FfiConverterTypeApiKeyLoginError.lower(value)
 }
 
 
