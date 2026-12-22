@@ -3749,6 +3749,11 @@ enum MakeCredentialError: Swift.Error, Equatable, Hashable, Foundation.Localized
     
     case MissingAttestedCredentialData(message: String)
     
+    /**
+     * None of the requested algorithms are supported, or enabled for new passkeys.
+     */
+    case NoSupportedAlgorithms(message: String)
+    
     case Other(message: String)
     
 
@@ -3792,7 +3797,11 @@ public struct FfiConverterTypeMakeCredentialError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 4: return .Other(
+        case 4: return .NoSupportedAlgorithms(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .Other(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -3813,8 +3822,10 @@ public struct FfiConverterTypeMakeCredentialError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(2))
         case .MissingAttestedCredentialData(_ /* message is ignored*/):
             writeInt(&buf, Int32(3))
-        case .Other(_ /* message is ignored*/):
+        case .NoSupportedAlgorithms(_ /* message is ignored*/):
             writeInt(&buf, Int32(4))
+        case .Other(_ /* message is ignored*/):
+            writeInt(&buf, Int32(5))
 
         
         }
